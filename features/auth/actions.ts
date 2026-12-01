@@ -60,8 +60,11 @@ export async function registerAction(
     return { error: "Inscription temporairement indisponible. Réessaie plus tard." };
   }
   const ip = await clientIp();
-  if (!rateLimit(`register:${ip}`, 5, 60 * 60 * 1000).ok) {
-    return { error: "Trop de tentatives d'inscription. Réessaie plus tard." };
+  const quota = rateLimit(`register:${ip}`, 5, 60 * 60 * 1000);
+  if (!quota.ok) {
+    const minutes = Math.ceil(quota.retryAfterSec / 60);
+    const wait = minutes <= 1 ? "une minute" : `${minutes} minutes`;
+    return { error: `Trop de tentatives d’inscription. Réessaie dans ${wait}.` };
   }
 
   const parsed = signUpSchema.safeParse({
