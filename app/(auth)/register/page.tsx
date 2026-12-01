@@ -84,9 +84,11 @@ export default function RegisterPage() {
         <TurnstileWidget />
         <PowWidget onReadyChange={setPowReady} />
 
-        {state?.error && (
-          <p className="text-sm text-destructive">{state.error}</p>
-        )}
+        <div role="status" aria-atomic="true">
+          {state?.error && (
+            <p className="text-sm text-destructive">{state.error}</p>
+          )}
+        </div>
 
         <Button type="submit" disabled={pending || !powReady} size="lg">
           {pending
