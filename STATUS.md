@@ -1,7 +1,21 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-10-30**
-> Le triage du 19 octobre porte sur origin/main (21e6f27). Les constats historiques ci-dessous sur Railway et les services externes ne constituent pas un audit actuel de production.
+**Dernière MAJ : 2026-12-01**
+> La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
+
+## Etat de production et ecart avec main - 1er decembre 2026
+
+- Image web active depuis le 16/11 : `afrocodeurs-kit:a0fa20a-preserved` = main au merge #102 (`268fc5c`) + 2 commits `feat/member-connection-kit` + 4 correctifs inscription presents seulement sur le serveur (`/opt/afrocodeurs/kit-stage-20261116/production-preserved.patch`). Migration `20261116040000_member_sources` appliquee en production le 16/11.
+- PR #102 (securite) fusionnee et deployee le 30/10. PR #104 (enigme), #105 (carte presences) et #107 (delai inscription) fusionnees mais **non deployees** (`/api/entry` -> 404 en production).
+- Regularisation en cours : PR #108 ouvre `feat/member-connection-kit` vers main ; PR #103 versionne les 4 correctifs serveur (contenu verifie contre le patch, sous forme restructuree). Les deux branches ont recu main sans conflit restant le 01/12. Ordre : #103, puis #108, puis un seul deploiement depuis main.
+- Tant que #103 et #108 ne sont pas fusionnees, ne pas deployer depuis main : le kit membres et les correctifs d'inscription disparaitraient de la production.
+
+## Kit « premier agent IA » - 25 novembre 2026
+
+- Service de telechargement retenu : service Node separe `afrocodeurs-kit-downloads` sur KVM4 (image `afrocodeurs-kit-downloads:20261125-v2`, route Traefik prioritaire), sources dans `../vps-download-service/` (hors git). La PR #106 (variante Next integree) n'est pas deployee et peut etre fermee.
+- En ligne : `/kits/premier-agent-ia`, suivi prive `/admin/downloads` et export CSV (ADMIN seulement, 403 sinon), evenements dans la table `KitDownloadEvent`, purge a 90 jours.
+- Article publie : `/knowledge/votre-premier-agent-ia-avec-afrocodeurs-de-l-idee-aux-premiers-tests`. E-mail d'annonce envoye le 25/11 (256 Cci, sans piece jointe) ; un rejet confirme, autres livraisons non confirmees.
+- Sources `../premier-agent-ia/` et `../vps-download-service/` non versionnees.
 
 ## Securisation prioritaire - 30 octobre 2026
 
@@ -192,7 +206,7 @@
 ## ✅ Fait
 
 - [x] Navigation publique passée en **sidebar verticale** (desktop) : `components/layout/site-sidebar.tsx` + `site-sidebar-nav.tsx`, liens avec icônes et état actif, section utilisateur (Connexion/Rejoindre ou @username + Déconnexion) centrée et en pleine largeur en bas de la sidebar. Header horizontal supprimé (`main-nav.tsx`), `SiteHeader` allégé en en-tête compact mobile (`md:hidden`), `NotificationBell` gagne une prop `align`. Vérifié : lint + build + 54/54 tests Vitest + rendu HTTP 200 des pages publiques.
-- [x] Production Railway et PostgreSQL en ligne : `https://web-production-2b204.up.railway.app`.
+- [x] Production sur VPS KVM4 (compose `awema-production`) avec PostgreSQL : `https://afrocodeurs.org` (l'ancienne URL Railway renvoie 404 depuis la migration).
 - [x] Accueil, `robots.txt`, `sitemap.xml`, pages légales et API PoW vérifiés en HTTP 200 le 2026-07-15.
 - [x] PoW actif en production (`POW_ENABLED=true`, widget client actif, difficulté 20) et Turnstile configuré.
 - [x] Secret des crons renouvelé avec 32 octets aléatoires et synchronisé entre Railway et GitHub Actions.
@@ -215,7 +229,7 @@
 
 ## ⏭️ Prochaine action
 
-**Faire revoir la PR #102 et ses controles CI avant deploiement avec sa migration.**
+**Faire relire puis fusionner la PR #103 (correctifs inscription serveur), puis la PR #108 (kit membres deja en production), avant tout deploiement depuis main.**
 
 ## ⚠️ Risques
 
