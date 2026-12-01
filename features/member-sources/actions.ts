@@ -4,8 +4,12 @@ import { revalidatePath } from "next/cache";
 import { guard } from "@/lib/guard";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
-import { normalizeSourceUrl } from "@/lib/member-feed";
+import { normalizePublicLink, normalizeSourceUrl } from "@/lib/member-feed";
 import { itemKey, refreshSource } from "./service";
+
+// "use server" files may only export async functions.
+const MAX_SOURCES = 10;
+const MAX_MANUAL_UPDATES = 100;
 
 export async function sourceAction(form: FormData) {
   const g = await guard({ verified: true });
@@ -21,26 +25,44 @@ export async function sourceAction(form: FormData) {
       const kind = form.get("kind") === "github" ? "github" : "feed";
       const url = normalizeSourceUrl(String(form.get("url") || ""), kind);
       const source = await db.$transaction(async tx => {
+        // Per-member lock shared with removal and manual creation.
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
         const existing = await tx.memberSource.findUnique({ where: { userId_url: { userId, url } } });
-        if (existing) return existing;
-        if (await tx.memberSource.count({ where: { userId } }) >= 10) throw new Error("Limite : 10 sources par membre.");
+        if (existing) {
+          // Reconnecting with another type must use the parser chosen now.
+          return existing.kind === kind ? existing : tx.memberSource.update({ where: { id: existing.id }, data: { kind } });
+        }
+        if (await tx.memberSource.count({ where: { userId } }) >= MAX_SOURCES) throw new Error(`Limite : ${MAX_SOURCES} sources par membre.`);
         return tx.memberSource.create({ data: { userId, url, kind } });
       });
       await refreshSource(source.id, userId);
     } else if (operation === "refresh") {
       await refreshSource(id, userId);
     } else if (operation === "remove") {
-      await db.memberSource.deleteMany({ where: { id, userId } });
+      await db.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+        await tx.memberSource.deleteMany({ where: { id, userId } });
+      });
     } else if (operation === "manual") {
-      const url = new URL(normalizeSourceUrl(String(form.get("url") || ""), "feed"));
-      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error("Lien public HTTP(S) requis.");
+      const url = normalizePublicLink(String(form.get("url") || ""));
       const title = String(form.get("title") || "").trim().slice(0, 200);
       const summary = String(form.get("summary") || "").trim().slice(0, 2000);
       if (!title || !summary) throw new Error("Titre et résumé nécessaires.");
-      await db.memberUpdate.upsert({ where: { userId_externalId: { userId, externalId: itemKey(url.href) } }, create: { userId, externalId: itemKey(url.href), title, summary, url: url.href }, update: {} });
-    } else if (operation === "publish" || operation === "hide") {
-      await db.memberUpdate.updateMany({ where: { id, userId }, data: { approvedAt: operation === "publish" ? new Date() : null } });
+      const externalId = itemKey(url);
+      await db.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+        const existing = await tx.memberUpdate.findUnique({ where: { userId_externalId: { userId, externalId } } });
+        if (existing) return;
+        if (await tx.memberUpdate.count({ where: { userId, sourceId: null } }) >= MAX_MANUAL_UPDATES) {
+          throw new Error(`Limite : ${MAX_MANUAL_UPDATES} fiches manuelles par membre. Supprimez-en avant d'en ajouter.`);
+        }
+        await tx.memberUpdate.create({ data: { userId, externalId, title, summary, url } });
+      });
+    } else if (operation === "publish") {
+      // Conditional: a repeated publish keeps the first approval date.
+      await db.memberUpdate.updateMany({ where: { id, userId, approvedAt: null }, data: { approvedAt: new Date() } });
+    } else if (operation === "hide") {
+      await db.memberUpdate.updateMany({ where: { id, userId, approvedAt: { not: null } }, data: { approvedAt: null } });
     } else throw new Error("Action inconnue.");
   } catch (e) { error = e instanceof Error ? e.message : "Action impossible."; }
   revalidatePath("/dashboard/sources"); revalidatePath("/members-feed");

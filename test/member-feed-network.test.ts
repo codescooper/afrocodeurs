@@ -47,8 +47,29 @@ describe('feed network SSRF boundary', () => {
       });
       return req;
     });
-    await expect(importMemberFeed('https://example.org/feed','feed')).rejects.toThrow();
+    await expect(importMemberFeed('https://example.org/feed','feed')).rejects.toThrow('réservée');
     expect(mocks.request).toHaveBeenCalledTimes(1);
+  });
+  it('follows a redirection to a public target', async () => {
+    mocks.lookup.mockResolvedValue([{address:'8.8.8.8',family:4}]);
+    const paths: string[] = [];
+    mocks.request.mockImplementation((options, callback) => {
+      paths.push(options.path);
+      const first = paths.length === 1;
+      const req = Object.assign(new EventEmitter(), {
+        end: () => queueMicrotask(() => {
+          const res = Object.assign(new EventEmitter(), first
+            ? {statusCode:301,headers:{location:'https://example.org/moved'},destroy:vi.fn()}
+            : {statusCode:200,headers:{},destroy:vi.fn()});
+          callback(res);
+          if (!first) { res.emit('data', Buffer.from('<rss><channel/></rss>')); res.emit('end'); }
+          req.emit('close');
+        }), destroy:vi.fn(),
+      });
+      return req;
+    });
+    await expect(importMemberFeed('https://example.org/feed','feed')).resolves.toEqual([]);
+    expect(paths).toEqual(['/feed','/moved']);
   });
 
 });

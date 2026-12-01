@@ -36,6 +36,11 @@ export function normalizeSourceUrl(input: string, kind: MemberFeedKind): string 
   return url.toString();
 }
 
+// Manual project links are only displayed, never fetched: public HTTP is allowed.
+export function normalizePublicLink(input: string): string {
+  return checkedUrl(input.trim(), false).toString();
+}
+
 // Resolve once and pin the resulting address for TLS; no second DNS lookup at connect time.
 async function safeDownload(input: string): Promise<string> {
   const deadline = Date.now() + 10_000;
