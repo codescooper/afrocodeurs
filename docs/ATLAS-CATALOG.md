@@ -73,8 +73,8 @@ automatique a l'URL fournie : pas de verifier reseau SSRF implicite.
 
 ## Deploiement
 
-Migrations additives `20261026160000_solution_catalog_claims` et
-`20261026170000_solution_team_invitations` obligatoires avant le
+Migrations additives `20261201090000_solution_catalog_claims`,
+`20261201100000_solution_team_invitations` et `20261201110000_solution_claim_revision` obligatoires avant le
 nouveau serveur. Les fiches existantes sont conservees ; aucune migration ne les
 declare verifiees et aucun auteur ne devient automatiquement gestionnaire.
 Sauvegarder la base avant migration. Ne pas deployer le code avant la migration.
