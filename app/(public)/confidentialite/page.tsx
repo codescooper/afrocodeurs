@@ -63,6 +63,14 @@ export default function ConfidentialitePage() {
         visite par navigateur et par jour.
       </p>
 
+      <p>
+        Le choix « Simple visiteur » est mémorisé pendant 90 jours dans le cookie
+        <code> afrocodeurs-visitor</code>, avec la même valeur pour tout le monde.
+        Il ne contient aucun identifiant personnel et ne débloque pas l’inscription.
+        Tu peux toujours choisir de rejoindre la communauté ou effacer ce cookie
+        dans ton navigateur pour retrouver l’entrée de bienvenue.
+      </p>
+
       <h2>Partage des données</h2>
       <p>
         Le contenu que tu publies est <strong>public</strong> et visible par
@@ -73,8 +81,13 @@ export default function ConfidentialitePage() {
 
       <h2>Conservation</h2>
       <p>
-        Les positions approximatives de la carte sont affichées et conservées
-        pendant 30 jours. Elles ne sont associées ni à ton compte ni à ton email.
+        Les positions approximatives partagées sont affichées dans l&apos;historique
+        de la carte, sans limite automatique de 30 jours. Elles ne sont associées
+        ni à ton compte ni à ton email. Une nouvelle position remplace la précédente
+        pour le même navigateur ; il ne s&apos;agit pas d&apos;un historique de déplacements.
+        Le bouton « Retirer ma position » efface le point associé au navigateur
+        actuel et arrête son actualisation. Si son cookie a été effacé ou a expiré,
+        nous ne pouvons plus rattacher les anciens points à ce navigateur.
       </p>
       <p>
         Tes données sont conservées tant que ton compte existe. À la suppression
