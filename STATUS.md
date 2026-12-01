@@ -7,8 +7,11 @@
 
 - Image web active depuis le 16/11 : `afrocodeurs-kit:a0fa20a-preserved` = main au merge #102 (`268fc5c`) + 2 commits `feat/member-connection-kit` + 4 correctifs inscription presents seulement sur le serveur (`/opt/afrocodeurs/kit-stage-20261116/production-preserved.patch`). Migration `20261116040000_member_sources` appliquee en production le 16/11.
 - PR #102 (securite) fusionnee et deployee le 30/10. PR #104 (enigme), #105 (carte presences) et #107 (delai inscription) fusionnees mais **non deployees** (`/api/entry` -> 404 en production).
-- Regularisation en cours : PR #108 ouvre `feat/member-connection-kit` vers main ; PR #103 versionne les 4 correctifs serveur (contenu verifie contre le patch, sous forme restructuree). Les deux branches ont recu main sans conflit restant le 01/12. Ordre : #103, puis #108, puis un seul deploiement depuis main.
-- Tant que #103 et #108 ne sont pas fusionnees, ne pas deployer depuis main : le kit membres et les correctifs d'inscription disparaitraient de la production.
+- Ecart corrige le 01/12 : PR #103 (4 correctifs inscription serveur, contenu verifie contre le patch) et PR #108 (kit membres) fusionnees dans main. main contient desormais tout ce qui tourne en production ; le patch serveur n'est plus necessaire pour la prochaine image.
+- CI de main en echec apres ces fusions : audit de production (faille critique cross-spawn publiee entre-temps). PR #109 : Next 16.4.6 + cross-spawn 7.1.2 ; CI complete verte (tests, build, recette navigateur sur main combine). Restent 5 avis moderes glob/minimatch via les plugins de build Sentry (sous le seuil CI, mise a jour `@sentry/nextjs` a faire).
+- Travail perdu retrouve : la PR #100 (catalogue Atlas, gestion verifiee) avait ete fusionnee dans la branche de #99 deja fusionnee ; jamais arrivee dans main ni en production (`/admin/atlas` 404, migrations absentes de la base de prod). PR #110 la reapplique sur main, migrations renommees `20261201090000/100000/110000` (additives, a appliquer avant le code).
+- Prerequis du prochain deploiement : `TURNSTILE_SITE_KEY` absent de l'environnement runtime de production (seul le secret est present) ; avec #103, l'inscription se declare indisponible tant que la cle publique n'est pas renseignee. `/register` redirige actuellement vers `/construction`.
+- Branches : 32 branches distantes deja fusionnees a supprimer (suppression a confirmer par le proprietaire). A garder : `codex/article-config-codex-capture-20261129` (1 commit non fusionne, capture d'article), `codex/constellation-admin-and-form-reliability` jusqu'a fusion de #110, `feat/kit-ia-download-tracking` (#106 fermee, variante non retenue).
 
 ## Kit « premier agent IA » - 25 novembre 2026
 
@@ -229,7 +232,7 @@
 
 ## ⏭️ Prochaine action
 
-**Faire relire puis fusionner la PR #103 (correctifs inscription serveur), puis la PR #108 (kit membres deja en production), avant tout deploiement depuis main.**
+**Fusionner la PR #109 (dependances), puis la PR #110 (Atlas) une fois sa CI verte, renseigner `TURNSTILE_SITE_KEY` en production, puis deployer main (sauvegarde, migrations Atlas, recette).**
 
 ## ⚠️ Risques
 
