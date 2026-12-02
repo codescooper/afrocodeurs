@@ -10,7 +10,8 @@
 - Migrations Atlas appliquees : `20261201090000_solution_catalog_claims`, `20261201100000_solution_team_invitations`, `20261201110000_solution_claim_revision`.
 - `TURNSTILE_SITE_KEY` ajoute au runtime (widget Cloudflare `afrocodeurs`, mode Managed). Secret inchange.
 - Recette : `/api/health` ok (base ok), conteneur healthy sans redemarrage, journaux sans erreur. Routes publiques, Atlas (`/admin/atlas` -> connexion), kit IA, article, Constellation, flux membres, sitemap en 200 ; `/admin/downloads` 403 sans session. Formulaire d'inscription servi avec la cle publique ; widget Cloudflare affiche sans erreur de domaine (challenge non resolu dans le navigateur automatise).
-- Non verifie : inscription reelle de bout en bout (correspondance cle secrete/widget) et reception de l'e-mail de verification (domaine Resend).
+- Inscription reelle validee en production par le proprietaire le 02/12 (enigme -> formulaire -> Turnstile accepte -> compte cree) : cle secrete et widget correspondent.
+- Reste non verifie : livraison des e-mails transactionnels a une adresse externe (aucun domaine Resend verifie, `EMAIL_FROM` en `resend.dev`).
 - Retour arriere : restaurer `compose.json` de la sauvegarde (image `afrocodeurs-kit:a0fa20a-preserved`) puis `docker compose -p awema-production -f compose.json up -d --no-deps afro-web`. Pas de rollback SQL (tables Atlas additives).
 
 ## Etat de production et ecart avec main - 1er decembre 2026
@@ -263,7 +264,7 @@
 
 ## ⏭️ Prochaine action
 
-**Faire une vraie inscription en production avec une adresse du proprietaire pour valider Turnstile et la reception de l'e-mail de verification.**
+**Verifier un domaine d'envoi dans Resend (enregistrements DNS) puis basculer `EMAIL_FROM` dessus en production, pour que les e-mails d'inscription et de reinitialisation arrivent a toutes les adresses.**
 
 ## ⚠️ Risques
 
