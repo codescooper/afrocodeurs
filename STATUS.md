@@ -1,7 +1,17 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-12-01**
+**Dernière MAJ : 2026-12-02**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
+
+## Deploiement de main - 2 decembre 2026
+
+- Production = `main` `b30fb97` (#103 a #110), image `afrocodeurs-web:main-b30fb97`, construite sur le VPS sans patch serveur (`/opt/afrocodeurs/main-b30fb97-20261202T073203Z`). Seul `afro-web` recree ; autres services inchanges.
+- Sauvegarde avant bascule : `/opt/afrocodeurs/backups/main-b30fb97-20261202T075320Z` (dump 63 tables + SHA256, `compose.json`). Copie aussi `compose.json.before-main-b30fb97-20261202T075320Z`.
+- Migrations Atlas appliquees : `20261201090000_solution_catalog_claims`, `20261201100000_solution_team_invitations`, `20261201110000_solution_claim_revision`.
+- `TURNSTILE_SITE_KEY` ajoute au runtime (widget Cloudflare `afrocodeurs`, mode Managed). Secret inchange.
+- Recette : `/api/health` ok (base ok), conteneur healthy sans redemarrage, journaux sans erreur. Routes publiques, Atlas (`/admin/atlas` -> connexion), kit IA, article, Constellation, flux membres, sitemap en 200 ; `/admin/downloads` 403 sans session. Formulaire d'inscription servi avec la cle publique ; widget Cloudflare affiche sans erreur de domaine (challenge non resolu dans le navigateur automatise).
+- Non verifie : inscription reelle de bout en bout (correspondance cle secrete/widget) et reception de l'e-mail de verification (domaine Resend).
+- Retour arriere : restaurer `compose.json` de la sauvegarde (image `afrocodeurs-kit:a0fa20a-preserved`) puis `docker compose -p awema-production -f compose.json up -d --no-deps afro-web`. Pas de rollback SQL (tables Atlas additives).
 
 ## Etat de production et ecart avec main - 1er decembre 2026
 
@@ -253,7 +263,7 @@
 
 ## ⏭️ Prochaine action
 
-**Fusionner la PR #109 (dependances), puis la PR #110 (Atlas) une fois sa CI verte, renseigner `TURNSTILE_SITE_KEY` en production, puis deployer main (sauvegarde, migrations Atlas, recette).**
+**Faire une vraie inscription en production avec une adresse du proprietaire pour valider Turnstile et la reception de l'e-mail de verification.**
 
 ## ⚠️ Risques
 
