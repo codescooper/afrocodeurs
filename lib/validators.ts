@@ -83,7 +83,15 @@ export const knowledgeSchema = z.object({
   ]),
   language: z.string().min(2).max(10).default("fr"),
   level: z.string().max(40).optional(),
-  externalUrl: z.union([z.literal(""), z.string().url("Lien invalide")]).optional(),
+  externalUrl: z
+    .union([
+      z.literal(""),
+      z
+        .string()
+        .url("Lien invalide")
+        .refine((value) => /^https?:\/\//i.test(value), "Le lien doit commencer par http:// ou https://"),
+    ])
+    .optional(),
   provider: z.string().max(120).optional(),
   durationMinutes: z.coerce.number().int().min(1).max(100_000).optional(),
   isFree: z.boolean().default(true),

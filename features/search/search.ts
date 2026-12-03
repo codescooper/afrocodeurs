@@ -43,14 +43,18 @@ const EMPTY: SearchResults = {
  * (client prêt dans lib/meilisearch.ts, indexes définis), à brancher ici quand
  * une instance est disponible.
  */
-export async function globalSearch(rawQuery: string): Promise<SearchResults> {
+export async function globalSearch(
+  rawQuery: string,
+  viewer?: { userId: string | null },
+): Promise<SearchResults> {
   const q = rawQuery.trim().slice(0, 80);
   if (q.length < 2) return EMPTY;
 
   const match = { contains: q, mode: "insensitive" as const };
   const take = 10;
-  const session = await auth();
-  const blocked = await ventureBlockedIds(session?.user?.id);
+  // Appel hors navigateur (MCP) : le membre est fourni par l'appelant.
+  const viewerId = viewer ? viewer.userId : (await auth())?.user?.id;
+  const blocked = await ventureBlockedIds(viewerId ?? undefined);
 
   const [problems, knowledge, questions, communities, solutions, projects, users, ventures] =
     await Promise.all([

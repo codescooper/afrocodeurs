@@ -84,7 +84,13 @@ export async function authenticateApiToken(raw: string, now = new Date()): Promi
   if (!token || token.revokedAt || token.expiresAt <= now) return null;
 
   if (!token.lastUsedAt || now.getTime() - token.lastUsedAt.getTime() > LAST_USED_REFRESH_MS) {
-    await db.apiToken.update({ where: { id: token.id }, data: { lastUsedAt: now } }).catch(() => undefined);
+    // Mise à jour monotone : une requête plus ancienne n'écrase jamais une date plus récente.
+    await db.apiToken
+      .updateMany({
+        where: { id: token.id, OR: [{ lastUsedAt: null }, { lastUsedAt: { lt: now } }] },
+        data: { lastUsedAt: now },
+      })
+      .catch((error: unknown) => console.error("api token lastUsedAt update failed", error));
   }
 
   return {

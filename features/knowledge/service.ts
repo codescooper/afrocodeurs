@@ -13,17 +13,38 @@ import { recordAudit } from "@/features/audit/log";
  * Règles métier des ressources (articles, tutoriels…), partagées entre les
  * Server Actions du site et le serveur MCP. Les appelants vérifient l'identité
  * et les droits (guard() ou jeton d'accès) avant d'appeler ces fonctions.
+ *
+ * La mutation et son entrée d'audit sont écrites dans la même transaction ;
+ * les effets secondaires (notification, réputation, cache) suivent et un échec
+ * de leur part est journalisé sans annuler une action déjà appliquée.
  */
 
 export type KnowledgeResult =
-  | { ok: true; id: string; slug: string; status: string }
+  | { ok: true; id: string; slug: string; status: string; updatedAt: Date }
   | { ok: false; error: string };
 
 type AuditOrigin = { via?: "web" | "mcp"; tokenId?: string };
 
+const EDITABLE_FIELDS = [
+  "title", "summary", "content", "type", "language", "level", "externalUrl", "provider", "durationMinutes", "isFree",
+] as const;
+const SLUG_ATTEMPTS = 3;
+
 function auditMetadata(origin?: AuditOrigin): Prisma.InputJsonValue | undefined {
   if (!origin?.via || origin.via === "web") return undefined;
   return { via: origin.via, ...(origin.tokenId ? { tokenId: origin.tokenId } : {}) };
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
+}
+
+async function afterCommit(label: string, work: () => Promise<unknown>) {
+  try {
+    await work();
+  } catch (error) {
+    console.error(`knowledge ${label} follow-up failed`, error);
+  }
 }
 
 function revalidateKnowledge(slug?: string) {
@@ -39,54 +60,65 @@ export async function createKnowledge(
 ): Promise<KnowledgeResult> {
   const parsed = knowledgeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: invalidMessage(parsed.error) };
-
   const d = parsed.data;
-  const slug = await uniqueSlug(d.title, "ressource", async (s) =>
-    Boolean(await db.knowledge.findUnique({ where: { slug: s }, select: { id: true } })),
-  );
 
-  try {
-    const knowledge = await db.knowledge.create({
-      data: {
-        title: d.title,
-        slug,
-        summary: orNull(d.summary),
-        content: d.content,
-        type: d.type,
-        language: d.language,
-        level: orNull(d.level),
-        externalUrl: orNull(d.externalUrl),
-        provider: orNull(d.provider),
-        durationMinutes: d.durationMinutes ?? null,
-        isFree: d.isFree,
-        status: opts.submit ? "SUBMITTED" : "DRAFT",
-        authorId,
-        communityId: opts.communityId ?? null,
-      },
-    });
-    await recordAudit({
-      actorId: authorId,
-      action: "CREATE",
-      entityType: "KNOWLEDGE",
-      entityId: knowledge.id,
-      after: { title: knowledge.title, content: knowledge.content, status: knowledge.status },
-      metadata: auditMetadata(opts.origin),
-    });
-    revalidateKnowledge();
-    return { ok: true, id: knowledge.id, slug, status: knowledge.status };
-  } catch (error) {
-    console.error("knowledge creation failed", error);
-    return {
-      ok: false,
-      error:
-        "La ressource n’a pas pu être enregistrée. Vos informations sont conservées à l’écran : réessayez dans un instant ou contactez l’équipe.",
-    };
+  for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt++) {
+    const slug = await uniqueSlug(d.title, "ressource", async (s) =>
+      Boolean(await db.knowledge.findUnique({ where: { slug: s }, select: { id: true } })),
+    );
+    try {
+      const knowledge = await db.$transaction(async (tx) => {
+        const created = await tx.knowledge.create({
+          data: {
+            title: d.title,
+            slug,
+            summary: orNull(d.summary),
+            content: d.content,
+            type: d.type,
+            language: d.language,
+            level: orNull(d.level),
+            externalUrl: orNull(d.externalUrl),
+            provider: orNull(d.provider),
+            durationMinutes: d.durationMinutes ?? null,
+            isFree: d.isFree,
+            status: opts.submit ? "SUBMITTED" : "DRAFT",
+            authorId,
+            communityId: opts.communityId ?? null,
+          },
+        });
+        await recordAudit(
+          {
+            actorId: authorId,
+            action: "CREATE",
+            entityType: "KNOWLEDGE",
+            entityId: created.id,
+            after: { title: created.title, content: created.content, status: created.status },
+            metadata: auditMetadata(opts.origin),
+          },
+          tx,
+        );
+        return created;
+      });
+      await afterCommit("create", async () => revalidateKnowledge());
+      return { ok: true, id: knowledge.id, slug: knowledge.slug, status: knowledge.status, updatedAt: knowledge.updatedAt };
+    } catch (error) {
+      // Deux créations simultanées du même titre : on retente avec un nouveau slug.
+      if (isUniqueViolation(error) && attempt < SLUG_ATTEMPTS - 1) continue;
+      console.error("knowledge creation failed", error);
+      break;
+    }
   }
+  return {
+    ok: false,
+    error:
+      "La ressource n’a pas pu être enregistrée. Vos informations sont conservées à l’écran : réessayez dans un instant ou contactez l’équipe.",
+  };
 }
 
 /**
  * Modifie une ressource de son auteur tant qu'elle n'est pas publiée
- * (brouillon, soumise ou refusée). Le champ `submit` choisit le nouveau statut.
+ * (brouillon, soumise ou refusée). Seuls les champs fournis sont écrits, et
+ * l'écriture est refusée si la ressource a changé depuis sa lecture.
  */
 export async function updateOwnKnowledge(
   authorId: string,
@@ -97,7 +129,7 @@ export async function updateOwnKnowledge(
   const existing = await db.knowledge.findUnique({
     where: { id },
     select: {
-      authorId: true, status: true, slug: true, title: true, summary: true, content: true, type: true,
+      authorId: true, status: true, slug: true, updatedAt: true, title: true, summary: true, content: true, type: true,
       language: true, level: true, externalUrl: true, provider: true, durationMinutes: true, isFree: true,
     },
   });
@@ -106,6 +138,7 @@ export async function updateOwnKnowledge(
     return { ok: false, error: "Une ressource publiée ou archivée ne se modifie pas ici." };
   }
 
+  const supplied = EDITABLE_FIELDS.filter((key) => input[key] !== undefined);
   const merged = {
     title: existing.title,
     summary: existing.summary ?? undefined,
@@ -117,95 +150,118 @@ export async function updateOwnKnowledge(
     provider: existing.provider ?? undefined,
     durationMinutes: existing.durationMinutes ?? undefined,
     isFree: existing.isFree,
-    ...input,
+    ...Object.fromEntries(supplied.map((key) => [key, input[key]])),
   };
   const parsed = knowledgeSchema.safeParse(merged);
   if (!parsed.success) return { ok: false, error: invalidMessage(parsed.error) };
   const d = parsed.data;
+  const normalized: Record<(typeof EDITABLE_FIELDS)[number], unknown> = {
+    title: d.title,
+    summary: orNull(d.summary),
+    content: d.content,
+    type: d.type,
+    language: d.language,
+    level: orNull(d.level),
+    externalUrl: orNull(d.externalUrl),
+    provider: orNull(d.provider),
+    durationMinutes: d.durationMinutes ?? null,
+    isFree: d.isFree,
+  };
   const status = opts.submit ? "SUBMITTED" : "DRAFT";
+  const data = { ...Object.fromEntries(supplied.map((key) => [key, normalized[key]])), status } as Prisma.KnowledgeUpdateManyMutationInput;
 
-  const result = await db.knowledge.updateMany({
-    where: { id, authorId, status: { in: ["DRAFT", "SUBMITTED", "REJECTED"] } },
-    data: {
-      title: d.title,
-      summary: orNull(d.summary),
-      content: d.content,
-      type: d.type,
-      language: d.language,
-      level: orNull(d.level),
-      externalUrl: orNull(d.externalUrl),
-      provider: orNull(d.provider),
-      durationMinutes: d.durationMinutes ?? null,
-      isFree: d.isFree,
-      status,
-    },
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.knowledge.updateMany({
+      where: { id, authorId, updatedAt: existing.updatedAt, status: { in: ["DRAFT", "SUBMITTED", "REJECTED"] } },
+      data,
+    });
+    if (result.count === 0) return null;
+    await recordAudit(
+      {
+        actorId: authorId,
+        action: "UPDATE",
+        entityType: "KNOWLEDGE",
+        entityId: id,
+        before: { title: existing.title, content: existing.content, status: existing.status },
+        after: { title: d.title, content: d.content, status },
+        metadata: auditMetadata(opts.origin),
+      },
+      tx,
+    );
+    return tx.knowledge.findUnique({ where: { id }, select: { updatedAt: true } });
   });
-  if (result.count === 0) return { ok: false, error: "La ressource vient de changer d’état ; relisez-la avant de réessayer." };
+  if (!updated) return { ok: false, error: "La ressource vient de changer ; relis-la avant de réessayer." };
 
-  await recordAudit({
-    actorId: authorId,
-    action: "UPDATE",
-    entityType: "KNOWLEDGE",
-    entityId: id,
-    before: { title: existing.title, content: existing.content, status: existing.status },
-    after: { title: d.title, content: d.content, status },
-    metadata: auditMetadata(opts.origin),
-  });
-  revalidateKnowledge(existing.slug);
-  return { ok: true, id, slug: existing.slug, status };
+  await afterCommit("update", async () => revalidateKnowledge(existing.slug));
+  return { ok: true, id, slug: existing.slug, status, updatedAt: updated.updatedAt };
 }
 
-/** Publier ou refuser une ressource soumise (modérateurs). */
+/**
+ * Publier ou refuser une ressource soumise (modérateurs). Avec
+ * `expectedUpdatedAt`, la décision ne s'applique qu'à la version relue : une
+ * modification de l'auteur entre la relecture et la décision la fait échouer.
+ */
 export async function moderateKnowledge(
   moderatorId: string,
   id: string,
   decision: "publish" | "reject",
-  opts?: { origin?: AuditOrigin },
+  opts?: { origin?: AuditOrigin; expectedUpdatedAt?: Date },
 ): Promise<KnowledgeResult> {
   const item = await db.knowledge.findUnique({
     where: { id },
-    select: { authorId: true, title: true, slug: true, status: true },
+    select: { authorId: true, title: true, slug: true, status: true, updatedAt: true },
   });
   if (!item) return { ok: false, error: "Ressource introuvable." };
+  if (opts?.expectedUpdatedAt && item.updatedAt.getTime() !== opts.expectedUpdatedAt.getTime()) {
+    return { ok: false, error: "L’auteur a modifié la ressource depuis ta relecture : relis la nouvelle version." };
+  }
 
   const now = new Date();
   const status = decision === "publish" ? "PUBLISHED" : "REJECTED";
-  const result = await db.knowledge.updateMany({
-    where: { id, status: "SUBMITTED" },
-    data: decision === "publish" ? { status, publishedAt: now, lastVerifiedAt: now } : { status },
-  });
-  if (result.count === 0) return { ok: false, error: "Seule une ressource soumise peut être modérée." };
-
-  if (decision === "publish") {
-    await notify({
-      userId: item.authorId,
-      actorId: moderatorId,
-      type: "KNOWLEDGE_PUBLISHED",
-      title: "Ta ressource a été publiée 🎉",
-      body: `« ${item.title} » est désormais visible par la communauté.`,
-      link: `/knowledge/${item.slug}`,
+  const applied = await db.$transaction(async (tx) => {
+    const result = await tx.knowledge.updateMany({
+      where: { id, status: "SUBMITTED", updatedAt: item.updatedAt },
+      data: decision === "publish" ? { status, publishedAt: now, lastVerifiedAt: now } : { status },
     });
-    await award(item.authorId, "KNOWLEDGE_PUBLISHED", { type: "KNOWLEDGE", id });
-  } else {
-    await notify({
-      userId: item.authorId,
-      actorId: moderatorId,
-      type: "KNOWLEDGE_REJECTED",
-      title: "Ta ressource n'a pas été retenue",
-      body: `« ${item.title} » n'a pas été publiée. Tu peux la retravailler et la soumettre à nouveau.`,
-      link: "/dashboard/contributions",
-    });
-  }
-
-  await recordAudit({
-    actorId: moderatorId,
-    action: "UPDATE",
-    entityType: "KNOWLEDGE",
-    entityId: id,
-    before: { status: item.status },
-    after: { status },
-    metadata: auditMetadata(opts?.origin),
+    if (result.count === 0) return null;
+    await recordAudit(
+      {
+        actorId: moderatorId,
+        action: "UPDATE",
+        entityType: "KNOWLEDGE",
+        entityId: id,
+        before: { status: item.status },
+        after: { status },
+        metadata: auditMetadata(opts?.origin),
+      },
+      tx,
+    );
+    return tx.knowledge.findUnique({ where: { id }, select: { updatedAt: true } });
   });
-  revalidateKnowledge(item.slug);
-  return { ok: true, id, slug: item.slug, status };
+  if (!applied) return { ok: false, error: "Seule une ressource soumise, inchangée depuis sa lecture, peut être modérée." };
+
+  await afterCommit("moderation", async () => {
+    if (decision === "publish") {
+      await notify({
+        userId: item.authorId,
+        actorId: moderatorId,
+        type: "KNOWLEDGE_PUBLISHED",
+        title: "Ta ressource a été publiée 🎉",
+        body: `« ${item.title} » est désormais visible par la communauté.`,
+        link: `/knowledge/${item.slug}`,
+      });
+      await award(item.authorId, "KNOWLEDGE_PUBLISHED", { type: "KNOWLEDGE", id });
+    } else {
+      await notify({
+        userId: item.authorId,
+        actorId: moderatorId,
+        type: "KNOWLEDGE_REJECTED",
+        title: "Ta ressource n'a pas été retenue",
+        body: `« ${item.title} » n'a pas été publiée. Tu peux la retravailler et la soumettre à nouveau.`,
+        link: "/dashboard/contributions",
+      });
+    }
+  });
+  await afterCommit("moderation revalidate", async () => revalidateKnowledge(item.slug));
+  return { ok: true, id, slug: item.slug, status, updatedAt: applied.updatedAt };
 }

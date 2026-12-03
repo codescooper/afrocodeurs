@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ findUnique: vi.fn(), update: vi.fn() }));
-vi.mock("@/lib/db", () => ({ db: { apiToken: { findUnique: mocks.findUnique, update: mocks.update } } }));
+vi.mock("@/lib/db", () => ({ db: { apiToken: { findUnique: mocks.findUnique, updateMany: mocks.update } } }));
 
 import {
   authenticateApiToken,
@@ -62,6 +62,18 @@ describe("api tokens", () => {
     });
     const actor = await authenticateApiToken("afc_x");
     expect(actor).toMatchObject({ tokenId: "t", userId: "u1", role: "USER", isEmailVerified: false, scopes: ["read", "write"] });
-    expect(mocks.update).toHaveBeenCalledWith({ where: { id: "t" }, data: { lastUsedAt: expect.any(Date) } });
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: "t", OR: [{ lastUsedAt: null }, { lastUsedAt: { lt: expect.any(Date) } }] },
+      data: { lastUsedAt: expect.any(Date) },
+    });
+  });
+
+  it("still authenticates when the last-use refresh fails, and logs it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.update.mockRejectedValueOnce(new Error("db down"));
+    mocks.findUnique.mockResolvedValueOnce({ id: "t", scopes: ["read"], expiresAt: future, revokedAt: null, lastUsedAt: null, user });
+    expect(await authenticateApiToken("afc_x")).not.toBeNull();
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 });
