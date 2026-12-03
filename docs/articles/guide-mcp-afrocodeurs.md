@@ -43,7 +43,7 @@ Un brouillon reste **privé**. Rien n'est publié sans passer par le circuit hab
 
 1. Connecte-toi sur afrocodeurs.org.
 2. Ouvre **Tableau de bord → Mon assistant IA**.
-3. Donne un nom au jeton (par exemple « Claude sur mon portable »), choisis sa durée (30 jours, 90 jours ou 1 an) et ses droits.
+3. Donne un nom au jeton (par exemple « Claude sur mon portable »), choisis sa durée (30 jours, 90 jours ou 1 an) et ses droits. Seule la lecture est cochée par défaut : coche « Écriture » si tu veux que ton assistant crée des brouillons.
 4. Clique sur **Créer le jeton** et **copie-le tout de suite** : il commence par `afc_` et ne sera plus jamais affiché.
 
 Traite ce jeton comme un mot de passe. Ne le colle jamais dans un dépôt Git, un ticket ou une capture d'écran. Si tu as un doute, révoque-le d'un clic sur la même page : l'effet est immédiat.
@@ -57,9 +57,10 @@ Remplace `afc_TON_JETON` par ton jeton.
 ### Claude Code (terminal)
 
 ```bash
-claude mcp add --transport http afrocodeurs https://afrocodeurs.org/api/mcp \
-  --header "Authorization: Bearer afc_TON_JETON"
+claude mcp add -s user --transport http afrocodeurs https://afrocodeurs.org/api/mcp --header "Authorization: Bearer afc_TON_JETON"
 ```
+
+`-s user` rend le serveur disponible dans tous tes dossiers ; sans cette option, il ne marche que dans le dossier où tu as lancé la commande. Vérifie ensuite la connexion avec `claude mcp get afrocodeurs` (« Connected ») et ouvre une nouvelle session pour que les outils apparaissent.
 
 ### Cursor ou VS Code
 
