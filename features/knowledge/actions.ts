@@ -98,9 +98,11 @@ export async function moderateKnowledgeAction(
   if (typeof id !== "string") return;
   if (decision !== "publish" && decision !== "reject") return;
 
+  // La décision porte toujours sur la version affichée au modérateur.
   const reviewed = formData.get("updatedAt");
-  const expectedUpdatedAt = typeof reviewed === "string" && reviewed ? new Date(reviewed) : undefined;
-  if (expectedUpdatedAt && Number.isNaN(expectedUpdatedAt.getTime())) return;
+  if (typeof reviewed !== "string" || !reviewed) return;
+  const expectedUpdatedAt = new Date(reviewed);
+  if (Number.isNaN(expectedUpdatedAt.getTime())) return;
 
   await moderateKnowledge(g.user.id, id, decision, { expectedUpdatedAt });
 }

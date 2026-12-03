@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { allowedScopes } from "@/lib/api-token";
+import { allowedScopes, MAX_ACTIVE_TOKENS } from "@/lib/api-token";
 import { siteUrl } from "@/lib/seo";
 import { TokenForm } from "@/features/mcp/token-form";
 import { revokeApiTokenAction } from "@/features/mcp/token-actions";
@@ -26,6 +26,8 @@ export default async function AssistantIaPage() {
     db.apiToken.findMany({
       where: { userId: session.user.id, revokedAt: null, expiresAt: { gt: now } },
       orderBy: { createdAt: "desc" },
+      // Borné par le plafond de jetons actifs (vérifié sous verrou à la création).
+      take: MAX_ACTIVE_TOKENS,
       select: tokenFields,
     }),
     db.apiToken.findMany({
