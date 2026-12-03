@@ -133,8 +133,8 @@ Commence petit : deux ou trois outils en lecture seule, puis ajoute l'écriture 
 
 ## Et ensuite ?
 
-Les prochaines étapes envisagées : la connexion OAuth (pour les clients qui ne l'acceptent qu'elle, comme les connecteurs personnalisés de claude.ai ou ChatGPT), les commentaires, et la publication de tes nouveautés dans le fil des membres.
+Les prochaines étapes envisagées : la connexion OAuth (pour les clients qui n'acceptent qu'elle, comme les connecteurs personnalisés de claude.ai ou ChatGPT), les commentaires, et la publication de tes nouveautés dans le fil des membres.
 
-Tu as une idée d'outil, un bug, une question ? Dis-le sur le forum, ou suis la feuille de route sur la page **Nouveautés & roadmap**. Et si tu construis ton propre serveur MCP, écris-nous un article : on le lira avec ton assistant.
+Tu as une idée d'outil, un bug, une question ? Dis-le sur le forum, ou suis la feuille de route sur la page **Nouveautés & roadmap**. Et si tu construis ton propre serveur MCP, écris-nous un article : on le lira avec notre assistant.
 
 — codescooper
