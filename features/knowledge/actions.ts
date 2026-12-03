@@ -98,5 +98,9 @@ export async function moderateKnowledgeAction(
   if (typeof id !== "string") return;
   if (decision !== "publish" && decision !== "reject") return;
 
-  await moderateKnowledge(g.user.id, id, decision);
+  const reviewed = formData.get("updatedAt");
+  const expectedUpdatedAt = typeof reviewed === "string" && reviewed ? new Date(reviewed) : undefined;
+  if (expectedUpdatedAt && Number.isNaN(expectedUpdatedAt.getTime())) return;
+
+  await moderateKnowledge(g.user.id, id, decision, { expectedUpdatedAt });
 }

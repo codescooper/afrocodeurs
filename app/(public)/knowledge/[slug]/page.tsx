@@ -180,6 +180,7 @@ export default async function KnowledgeDetailPage({
           <form action={moderateKnowledgeAction}>
             <input type="hidden" name="id" value={item.id} />
             <input type="hidden" name="slug" value={item.slug} />
+            <input type="hidden" name="updatedAt" value={item.updatedAt.toISOString()} />
             <input type="hidden" name="decision" value="publish" />
             <Button type="submit" size="sm">
               Publier
@@ -188,6 +189,7 @@ export default async function KnowledgeDetailPage({
           <form action={moderateKnowledgeAction}>
             <input type="hidden" name="id" value={item.id} />
             <input type="hidden" name="slug" value={item.slug} />
+            <input type="hidden" name="updatedAt" value={item.updatedAt.toISOString()} />
             <input type="hidden" name="decision" value="reject" />
             <Button type="submit" size="sm" variant="destructive">
               Rejeter

@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   moderateKnowledge: vi.fn(),
   rateLimit: vi.fn(),
   knowledgeFindMany: vi.fn(),
+  knowledgeFindFirst: vi.fn(),
+  notificationFindMany: vi.fn(),
+  globalSearch: vi.fn(),
 }));
 
 vi.mock("@/lib/api-token", async (importOriginal) => ({
@@ -14,8 +17,13 @@ vi.mock("@/lib/api-token", async (importOriginal) => ({
   authenticateApiToken: mocks.authenticate,
 }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: mocks.rateLimit }));
-vi.mock("@/lib/db", () => ({ db: { knowledge: { findMany: mocks.knowledgeFindMany } } }));
-vi.mock("@/features/search/search", () => ({ globalSearch: vi.fn() }));
+vi.mock("@/lib/db", () => ({
+  db: {
+    knowledge: { findMany: mocks.knowledgeFindMany, findFirst: mocks.knowledgeFindFirst },
+    notification: { findMany: mocks.notificationFindMany },
+  },
+}));
+vi.mock("@/features/search/search", () => ({ globalSearch: mocks.globalSearch }));
 vi.mock("@/features/knowledge/service", () => ({
   createKnowledge: mocks.createKnowledge,
   updateOwnKnowledge: mocks.updateOwnKnowledge,
@@ -60,6 +68,7 @@ beforeEach(() => {
   mocks.rateLimit.mockReturnValue({ ok: true, remaining: 10, retryAfterSec: 0 });
   mocks.authenticate.mockResolvedValue(actor());
   mocks.createKnowledge.mockResolvedValue({ ok: true, id: "k1", slug: "mon-article", status: "DRAFT" });
+  mocks.knowledgeFindFirst.mockResolvedValue(null);
   mocks.moderateKnowledge.mockResolvedValue({ ok: true, id: "k1", slug: "mon-article", status: "PUBLISHED" });
 });
 
@@ -132,7 +141,7 @@ describe("MCP endpoint", () => {
 
   it("refuses moderation to members, even with a forged scope", async () => {
     mocks.authenticate.mockResolvedValue(actor({ scopes: ["read", "write", "moderate"] }));
-    const result = await call("moderate_article", { id: "k1", decision: "publish" });
+    const result = await call("moderate_article", { id: "k1", decision: "publish", updatedAt: "2026-12-02T10:00:00.000Z" });
     expect(result.isError).toBe(true);
     expect(mocks.moderateKnowledge).not.toHaveBeenCalled();
     const list = await call("list_submitted_articles", {});
@@ -142,9 +151,79 @@ describe("MCP endpoint", () => {
 
   it("lets an admin with the moderate scope publish", async () => {
     mocks.authenticate.mockResolvedValue(actor({ role: "ADMIN", scopes: ["read", "write", "moderate"] }));
-    const result = await call("moderate_article", { id: "k1", decision: "publish" });
+    const result = await call("moderate_article", { id: "k1", decision: "publish", updatedAt: "2026-12-02T10:00:00.000Z" });
     expect(result.isError).toBeFalsy();
-    expect(mocks.moderateKnowledge).toHaveBeenCalledWith("u1", "k1", "publish", { origin: { via: "mcp", tokenId: "tok" } });
+    expect(mocks.moderateKnowledge).toHaveBeenCalledWith("u1", "k1", "publish", {
+      origin: { via: "mcp", tokenId: "tok" },
+      expectedUpdatedAt: new Date("2026-12-02T10:00:00.000Z"),
+    });
+  });
+
+  it("requires the reviewed version to moderate", async () => {
+    mocks.authenticate.mockResolvedValue(actor({ role: "ADMIN", scopes: ["read", "write", "moderate"] }));
+    const result = await call("moderate_article", { id: "k1", decision: "publish" });
+    expect(result.isError).toBe(true);
+    expect(mocks.moderateKnowledge).not.toHaveBeenCalled();
+  });
+
+  it("rejects oversized bodies even without a Content-Length header", async () => {
+    const big = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: { pad: "x".repeat(300 * 1024) } });
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(big));
+        controller.close();
+      },
+    });
+    const req = new Request("https://afrocodeurs.org/api/mcp", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: "Bearer afc_test" },
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    expect(req.headers.get("content-length")).toBeNull();
+    expect((await POST(req)).status).toBe(413);
+  });
+
+  it("throttles clients before looking up tokens", async () => {
+    mocks.rateLimit.mockImplementation((key: string) =>
+      key.startsWith("mcp-client:") ? { ok: false, remaining: 0, retryAfterSec: 5 } : { ok: true, remaining: 1, retryAfterSec: 0 },
+    );
+    const res = await POST(rpc("tools/list", {}, { authorization: "Bearer afc_bad" }));
+    expect(res.status).toBe(429);
+    expect(mocks.authenticate).not.toHaveBeenCalled();
+  });
+
+  it("passes the token owner to search for block filtering", async () => {
+    mocks.globalSearch.mockResolvedValue({ knowledge: [], total: 0 });
+    await call("search", { query: "flutter" });
+    expect(mocks.globalSearch).toHaveBeenCalledWith("flutter", { userId: "u1" });
+  });
+
+  it("ignores unsafe notification links instead of failing the list", async () => {
+    mocks.notificationFindMany.mockResolvedValue([
+      { title: "a", body: "b", link: "//evil.example/x", read: false, createdAt: new Date() },
+      { title: "c", body: "d", link: "/knowledge/ok", read: false, createdAt: new Date() },
+    ]);
+    const result = await call("list_my_notifications", {});
+    expect(result.isError).toBeFalsy();
+    const items = JSON.parse(result.content[0]!.text);
+    expect(items[0].link).toBeNull();
+    expect(items[1].link).toBe("https://afrocodeurs.org/knowledge/ok");
+  });
+
+  it("returns the recent draft instead of duplicating it on a retry", async () => {
+    mocks.knowledgeFindFirst.mockResolvedValue({ id: "k1", slug: "mon-article", status: "DRAFT", updatedAt: new Date() });
+    const result = await call("create_article", { title: "Mon premier article", content: "Un contenu suffisamment long." });
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(result.content[0]!.text).duplicate).toBe(true);
+    expect(mocks.createKnowledge).not.toHaveBeenCalled();
+  });
+
+  it("refuses non-https external links", async () => {
+    const res = await POST(rpc("tools/call", { name: "create_article", arguments: { title: "Mon premier article", content: "Un contenu suffisamment long.", externalUrl: "http://example.com" } }));
+    const body = await res.json();
+    expect(body.result?.isError ?? Boolean(body.error)).toBe(true);
+    expect(mocks.createKnowledge).not.toHaveBeenCalled();
   });
 
   it("caps write calls per member", async () => {

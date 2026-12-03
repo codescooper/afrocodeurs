@@ -66,8 +66,26 @@ const articleFields = {
   type: z.enum(KNOWLEDGE_TYPES).default("ARTICLE").describe("Type de ressource"),
   language: z.string().min(2).max(10).default("fr").describe("Code de langue, ex. fr, en"),
   level: z.string().max(40).optional().describe("Niveau, ex. débutant"),
-  externalUrl: z.string().url().max(2048).optional().describe("Lien externe éventuel (https)"),
+  externalUrl: z
+    .string()
+    .url()
+    .max(2048)
+    .refine((value) => value.startsWith("https://"), "Le lien doit commencer par https://")
+    .optional()
+    .describe("Lien externe éventuel (https)"),
 };
+
+const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
+
+/** Lien interne relatif → URL publique ; tout autre lien est ignoré plutôt que de faire échouer la liste. */
+function safeInternalUrl(link: string | null): string | null {
+  if (!link || !link.startsWith("/") || link.startsWith("//") || link.startsWith("/\\")) return null;
+  try {
+    return siteUrl(link);
+  } catch {
+    return null;
+  }
+}
 
 function publicUrl(path: string) {
   return siteUrl(path);
@@ -114,7 +132,7 @@ export function createMcpServer(actor: ApiActor): McpServer {
       annotations: { readOnlyHint: true },
     },
     async ({ query }) => {
-      const results = await globalSearch(query);
+      const results = await globalSearch(query, { userId: actor.userId });
       const withUrls = Object.fromEntries(
         Object.entries(results).map(([key, value]) =>
           Array.isArray(value)
@@ -296,7 +314,7 @@ export function createMcpServer(actor: ApiActor): McpServer {
         take: limit,
         select: { title: true, body: true, link: true, read: true, createdAt: true },
       });
-      return ok(items.map((n) => ({ ...n, link: n.link ? publicUrl(n.link) : null })));
+      return ok(items.map((n) => ({ ...n, link: safeInternalUrl(n.link) })));
     },
   );
 
@@ -314,6 +332,20 @@ export function createMcpServer(actor: ApiActor): McpServer {
     async ({ submit, ...fields }) => {
       const denied = denyReason(actor, "write", { permission: "knowledge:create", verified: true });
       if (denied) return fail(denied);
+      // Nouvel essai d'un client qui n'a pas reçu la réponse : on renvoie la ressource déjà créée.
+      const recent = await db.knowledge.findFirst({
+        where: {
+          authorId: actor.userId,
+          title: fields.title,
+          status: { in: ["DRAFT", "SUBMITTED"] },
+          createdAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, slug: true, status: true, updatedAt: true },
+      });
+      if (recent) {
+        return ok({ ok: true, ...recent, duplicate: true, note: "Une ressource de même titre vient d'être créée : utilise update_my_article pour la modifier.", url: publicUrl(`/knowledge/${recent.slug}`) });
+      }
       const result = await createKnowledge(actor.userId, { ...fields, externalUrl: fields.externalUrl ?? "", isFree: true }, {
         submit,
         origin: { via: "mcp", tokenId: actor.tokenId },
@@ -337,7 +369,10 @@ export function createMcpServer(actor: ApiActor): McpServer {
         type: z.enum(KNOWLEDGE_TYPES).optional(),
         language: z.string().min(2).max(10).optional(),
         level: articleFields.level,
-        externalUrl: articleFields.externalUrl,
+        externalUrl: z
+          .union([z.literal(""), articleFields.externalUrl.unwrap()])
+          .optional()
+          .describe("Lien externe (https) ; chaîne vide pour le retirer"),
         submit: z.boolean().default(false),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
@@ -388,13 +423,20 @@ export function createMcpServer(actor: ApiActor): McpServer {
       inputSchema: {
         id: z.string().min(1).max(40),
         decision: z.enum(["publish", "reject"]),
+        updatedAt: z
+          .string()
+          .datetime()
+          .describe("Champ updatedAt de la version relue (renvoyé par get_article ou list_submitted_articles)"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
-    async ({ id, decision }) => {
+    async ({ id, decision, updatedAt }) => {
       const denied = denyReason(actor, "moderate", { permission: "content:validate" });
       if (denied) return fail(denied);
-      const result = await moderateKnowledge(actor.userId, id, decision, { origin: { via: "mcp", tokenId: actor.tokenId } });
+      const result = await moderateKnowledge(actor.userId, id, decision, {
+        origin: { via: "mcp", tokenId: actor.tokenId },
+        expectedUpdatedAt: new Date(updatedAt),
+      });
       if (!result.ok) return fail(result.error);
       return ok({ ...result, url: publicUrl(`/knowledge/${result.slug}`) });
     },
