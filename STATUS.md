@@ -3,13 +3,20 @@
 **Dernière MAJ : 2026-12-03**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
 
+## Guide MCP publie et correctif des vues - 3 decembre 2026
+
+- Guide publie via le MCP (compte codescooper) : https://afrocodeurs.org/knowledge/branche-ton-assistant-ia-sur-afrocodeurs-avec-mcp (id `cmx7wpexn000201pb0fhat444`, GUIDE, PUBLISHED). Affiche en couverture : `/uploads/2026/12/87cc9562-f89f-4283-84f0-6ae63fa2e9ee.webp`, posee avec `set_article_cover`.
+- Bug trouve : chaque visite d'une ressource publiee incrementait `views` via `db.knowledge.update`, ce qui reecrit `updatedAt` (`@updatedAt`). La page lisait la ressource avant ce compteur, donc « Enregistrer la couverture » (et toute ecriture conditionnee a `updatedAt`, y compris via MCP si quelqu'un visite la page entre la lecture et l'ecriture) echouait avec « La ressource a change depuis ta lecture ».
+- Correctif (branche `fix/knowledge-view-version`) : `recordKnowledgeView()` dans `features/knowledge/service.ts` incremente `views` en SQL sans toucher `updatedAt` ; test de non-regression dans `test/knowledge-service.test.ts`. Pas encore en production.
+- Les compteurs de vues d'Atlas, Explorer, forum et projets reecrivent aussi `updatedAt` ; sans controle de concurrence la-bas, mais leur date de mise a jour (sitemap, tris) suit les visites.
+
 ## Couverture des ressources - 3 decembre 2026
 
 - Production = `main` `32b7d5d` (#116, #117), image `afrocodeurs-web:main-32b7d5d` (`/opt/afrocodeurs/main-32b7d5d-20261203T183506Z`). Seul `afro-web` recree.
 - Fonction : image de couverture facultative des ressources (`Knowledge.coverImageUrl`), limitee aux images televersees sur la plateforme (`lib/cover.ts`). Formulaire de creation, gestion sur la page de la ressource (auteur ou moderateur, meme publiee), vignette des listes, image de partage, outils MCP (`coverImageUrl`, `set_article_cover`).
 - Sauvegarde avant bascule : `/opt/afrocodeurs/backups/main-32b7d5d-20261203T183506Z` (dump verifie 533 entrees + SHA256, `compose.json`). Migration appliquee : `20261203160000_knowledge_cover` (additive).
 - Recette : `/api/health` ok, conteneur healthy sans redemarrage, journaux sans erreur, `/knowledge` et une page ressource en 200, `/api/mcp` 401 sans jeton.
-- Affiche du guide MCP conservee hors depot : `couverture-guide-mcp.webp` dans le dossier de notes de session (format vertical 941x1672 ; une version paysage 1200x630 rendrait mieux les apercus de partage).
+- Affiche du guide MCP (posee en couverture le 03/12, voir section au-dessus) conservee hors depot : `couverture-guide-mcp.webp` dans le dossier de notes de session (format vertical 941x1672 ; une version paysage 1200x630 rendrait mieux les apercus de partage).
 - Retour arriere : verifier que l'image en production est toujours `main-32b7d5d`, puis restaurer `compose.json` de la sauvegarde (image `main-e44aac9`) et recreer `afro-web` seul.
 
 ## Deploiement du serveur MCP - 3 decembre 2026
@@ -288,7 +295,7 @@
 
 ## ⏭️ Prochaine action
 
-**Publier l'article guide `docs/articles/guide-mcp-afrocodeurs.md` via le MCP (compte codescooper, depuis une session ou le serveur `afrocodeurs` est configure), puis lui ajouter l'affiche en couverture depuis sa page.**
+**Fusionner et deployer `fix/knowledge-view-version` (compteur de vues des ressources sans changer `updatedAt`), puis verifier qu'« Enregistrer la couverture » fonctionne depuis la page d'une ressource publiee.**
 
 ## ⚠️ Risques
 
