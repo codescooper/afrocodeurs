@@ -20,7 +20,7 @@ import { recordAudit } from "@/features/audit/log";
  */
 
 export type KnowledgeResult =
-  | { ok: true; id: string; slug: string; status: string; updatedAt: Date }
+  | { ok: true; id: string; slug: string; status: string; updatedAt: Date; duplicate?: boolean }
   | { ok: false; error: string };
 
 type AuditOrigin = { via?: "web" | "mcp"; tokenId?: string };
@@ -33,6 +33,15 @@ const SLUG_ATTEMPTS = 3;
 function auditMetadata(origin?: AuditOrigin): Prisma.InputJsonValue | undefined {
   if (!origin?.via || origin.via === "web") return undefined;
   return { via: origin.via, ...(origin.tokenId ? { tokenId: origin.tokenId } : {}) };
+}
+
+/**
+ * Prochaine valeur de `updatedAt`, strictement postérieure à la précédente :
+ * deux écritures dans la même milliseconde ne peuvent pas produire la même
+ * version, donc une écriture conditionnée à l'ancienne version échoue toujours.
+ */
+function nextVersion(previous: Date): Date {
+  return new Date(Math.max(Date.now(), previous.getTime() + 1));
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -56,7 +65,13 @@ function revalidateKnowledge(slug?: string) {
 export async function createKnowledge(
   authorId: string,
   input: Record<string, unknown>,
-  opts: { submit: boolean; communityId?: string | null; origin?: AuditOrigin },
+  opts: {
+    submit: boolean;
+    communityId?: string | null;
+    origin?: AuditOrigin;
+    /** Renvoie la ressource identique (titre, contenu, statut) créée dans cette fenêtre au lieu de la recréer. */
+    dedupeWindowMs?: number;
+  },
 ): Promise<KnowledgeResult> {
   const parsed = knowledgeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: invalidMessage(parsed.error) };
@@ -67,7 +82,22 @@ export async function createKnowledge(
       Boolean(await db.knowledge.findUnique({ where: { slug: s }, select: { id: true } })),
     );
     try {
-      const knowledge = await db.$transaction(async (tx) => {
+      const outcome = await db.$transaction(async (tx) => {
+        if (opts.dedupeWindowMs) {
+          // Verrou par membre : deux nouvelles tentatives simultanées ne créent pas de doublon.
+          await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${authorId} FOR UPDATE`;
+          const same = await tx.knowledge.findFirst({
+            where: {
+              authorId,
+              title: d.title,
+              content: d.content,
+              status: opts.submit ? "SUBMITTED" : "DRAFT",
+              createdAt: { gte: new Date(Date.now() - opts.dedupeWindowMs) },
+            },
+            orderBy: { createdAt: "desc" },
+          });
+          if (same) return { knowledge: same, duplicate: true };
+        }
         const created = await tx.knowledge.create({
           data: {
             title: d.title,
@@ -97,10 +127,18 @@ export async function createKnowledge(
           },
           tx,
         );
-        return created;
+        return { knowledge: created, duplicate: false };
       });
-      await afterCommit("create", async () => revalidateKnowledge());
-      return { ok: true, id: knowledge.id, slug: knowledge.slug, status: knowledge.status, updatedAt: knowledge.updatedAt };
+      const { knowledge, duplicate } = outcome;
+      if (!duplicate) await afterCommit("create", async () => revalidateKnowledge());
+      return {
+        ok: true,
+        id: knowledge.id,
+        slug: knowledge.slug,
+        status: knowledge.status,
+        updatedAt: knowledge.updatedAt,
+        ...(duplicate ? { duplicate: true } : {}),
+      };
     } catch (error) {
       // Deux créations simultanées du même titre : on retente avec un nouveau slug.
       if (isUniqueViolation(error) && attempt < SLUG_ATTEMPTS - 1) continue;
@@ -124,7 +162,7 @@ export async function updateOwnKnowledge(
   authorId: string,
   id: string,
   input: Record<string, unknown>,
-  opts: { submit: boolean; origin?: AuditOrigin },
+  opts: { submit: boolean; origin?: AuditOrigin; expectedUpdatedAt?: Date },
 ): Promise<KnowledgeResult> {
   const existing = await db.knowledge.findUnique({
     where: { id },
@@ -137,6 +175,9 @@ export async function updateOwnKnowledge(
   if (existing.status === "PUBLISHED" || existing.status === "ARCHIVED") {
     return { ok: false, error: "Une ressource publiée ou archivée ne se modifie pas ici." };
   }
+  if (opts.expectedUpdatedAt && existing.updatedAt.getTime() !== opts.expectedUpdatedAt.getTime()) {
+    return { ok: false, error: "La ressource a changé depuis ta lecture : relis-la avant de la modifier." };
+  }
 
   const supplied = EDITABLE_FIELDS.filter((key) => input[key] !== undefined);
   const merged = {
@@ -146,7 +187,8 @@ export async function updateOwnKnowledge(
     type: existing.type,
     language: existing.language,
     level: existing.level ?? undefined,
-    externalUrl: existing.externalUrl ?? "",
+    // Un lien déjà enregistré n'est revalidé que s'il est modifié (anciennes règles plus souples).
+    externalUrl: "",
     provider: existing.provider ?? undefined,
     durationMinutes: existing.durationMinutes ?? undefined,
     isFree: existing.isFree,
@@ -168,7 +210,11 @@ export async function updateOwnKnowledge(
     isFree: d.isFree,
   };
   const status = opts.submit ? "SUBMITTED" : "DRAFT";
-  const data = { ...Object.fromEntries(supplied.map((key) => [key, normalized[key]])), status } as Prisma.KnowledgeUpdateManyMutationInput;
+  const data = {
+    ...Object.fromEntries(supplied.map((key) => [key, normalized[key]])),
+    status,
+    updatedAt: nextVersion(existing.updatedAt),
+  } as Prisma.KnowledgeUpdateManyMutationInput;
 
   const updated = await db.$transaction(async (tx) => {
     const result = await tx.knowledge.updateMany({
@@ -221,7 +267,10 @@ export async function moderateKnowledge(
   const applied = await db.$transaction(async (tx) => {
     const result = await tx.knowledge.updateMany({
       where: { id, status: "SUBMITTED", updatedAt: item.updatedAt },
-      data: decision === "publish" ? { status, publishedAt: now, lastVerifiedAt: now } : { status },
+      data:
+        decision === "publish"
+          ? { status, publishedAt: now, lastVerifiedAt: now, updatedAt: nextVersion(item.updatedAt) }
+          : { status, updatedAt: nextVersion(item.updatedAt) },
     });
     if (result.count === 0) return null;
     await recordAudit(
@@ -240,7 +289,7 @@ export async function moderateKnowledge(
   });
   if (!applied) return { ok: false, error: "Seule une ressource soumise, inchangée depuis sa lecture, peut être modérée." };
 
-  await afterCommit("moderation", async () => {
+  await afterCommit("moderation notification", async () => {
     if (decision === "publish") {
       await notify({
         userId: item.authorId,
@@ -250,7 +299,6 @@ export async function moderateKnowledge(
         body: `« ${item.title} » est désormais visible par la communauté.`,
         link: `/knowledge/${item.slug}`,
       });
-      await award(item.authorId, "KNOWLEDGE_PUBLISHED", { type: "KNOWLEDGE", id });
     } else {
       await notify({
         userId: item.authorId,
@@ -262,6 +310,10 @@ export async function moderateKnowledge(
       });
     }
   });
+  // La réputation ne dépend pas du succès de la notification.
+  if (decision === "publish") {
+    await afterCommit("moderation reward", async () => award(item.authorId, "KNOWLEDGE_PUBLISHED", { type: "KNOWLEDGE", id }));
+  }
   await afterCommit("moderation revalidate", async () => revalidateKnowledge(item.slug));
   return { ok: true, id, slug: item.slug, status, updatedAt: applied.updatedAt };
 }

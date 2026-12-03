@@ -41,11 +41,15 @@ async function readLimitedBody(request: Request, maxBytes: number): Promise<Uint
   return body;
 }
 
-/** Clé de quota du client avant authentification (adresse transmise par le proxy). */
+/**
+ * Clé de quota du client avant authentification. L'application n'écoute que
+ * derrière Traefik (port lié à 127.0.0.1) : X-Real-Ip est posé par le proxy et
+ * la dernière entrée de X-Forwarded-For est celle qu'il ajoute ; les valeurs
+ * fournies par le client (premières entrées) sont ignorées.
+ */
 function clientKey(request: Request): string {
   const ip =
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("x-real-ip") ??
+    request.headers.get("x-real-ip")?.trim() ||
     request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
   return `mcp-client:${ip || "unknown"}`;
 }

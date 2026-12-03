@@ -119,7 +119,7 @@ describe("MCP endpoint", () => {
     expect(mocks.createKnowledge).toHaveBeenCalledWith(
       "u1",
       expect.objectContaining({ title: "Mon premier article", type: "ARTICLE" }),
-      { submit: false, origin: { via: "mcp", tokenId: "tok" } },
+      { submit: false, origin: { via: "mcp", tokenId: "tok" }, dedupeWindowMs: 600_000 },
     );
     expect(result.content[0]!.text).toContain("https://afrocodeurs.org/knowledge/mon-article");
   });
@@ -211,12 +211,25 @@ describe("MCP endpoint", () => {
     expect(items[1].link).toBe("https://afrocodeurs.org/knowledge/ok");
   });
 
-  it("returns the recent draft instead of duplicating it on a retry", async () => {
-    mocks.knowledgeFindFirst.mockResolvedValue({ id: "k1", slug: "mon-article", status: "DRAFT", updatedAt: new Date() });
-    const result = await call("create_article", { title: "Mon premier article", content: "Un contenu suffisamment long." });
+  it("asks the service to deduplicate identical retries", async () => {
+    await call("create_article", { title: "Mon premier article", content: "Un contenu suffisamment long." });
+    expect(mocks.createKnowledge.mock.calls[0][2]).toMatchObject({ dedupeWindowMs: 600_000 });
+  });
+
+  it("accepts an uppercase HTTPS scheme", async () => {
+    const result = await call("create_article", { title: "Mon premier article", content: "Un contenu suffisamment long.", externalUrl: "HTTPS://example.com/a" });
     expect(result.isError).toBeFalsy();
-    expect(JSON.parse(result.content[0]!.text).duplicate).toBe(true);
-    expect(mocks.createKnowledge).not.toHaveBeenCalled();
+  });
+
+  it("requires the version read before editing", async () => {
+    mocks.updateOwnKnowledge.mockResolvedValue({ ok: true, id: "k1", slug: "mon-article", status: "DRAFT", updatedAt: new Date() });
+    const missing = await POST(rpc("tools/call", { name: "update_my_article", arguments: { id: "k1", title: "Nouveau titre" } }));
+    const body = await missing.json();
+    expect(body.result?.isError ?? Boolean(body.error)).toBe(true);
+    expect(mocks.updateOwnKnowledge).not.toHaveBeenCalled();
+    const result = await call("update_my_article", { id: "k1", title: "Nouveau titre", updatedAt: "2026-12-02T10:00:00.000Z" });
+    expect(result.isError).toBeFalsy();
+    expect(mocks.updateOwnKnowledge.mock.calls[0][3]).toMatchObject({ expectedUpdatedAt: new Date("2026-12-02T10:00:00.000Z") });
   });
 
   it("refuses non-https external links", async () => {

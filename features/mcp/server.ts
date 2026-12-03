@@ -70,7 +70,7 @@ const articleFields = {
     .string()
     .url()
     .max(2048)
-    .refine((value) => value.startsWith("https://"), "Le lien doit commencer par https://")
+    .refine((value) => /^https:\/\//i.test(value), "Le lien doit commencer par https://")
     .optional()
     .describe("Lien externe éventuel (https)"),
 };
@@ -332,23 +332,11 @@ export function createMcpServer(actor: ApiActor): McpServer {
     async ({ submit, ...fields }) => {
       const denied = denyReason(actor, "write", { permission: "knowledge:create", verified: true });
       if (denied) return fail(denied);
-      // Nouvel essai d'un client qui n'a pas reçu la réponse : on renvoie la ressource déjà créée.
-      const recent = await db.knowledge.findFirst({
-        where: {
-          authorId: actor.userId,
-          title: fields.title,
-          status: { in: ["DRAFT", "SUBMITTED"] },
-          createdAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
-        },
-        orderBy: { createdAt: "desc" },
-        select: { id: true, slug: true, status: true, updatedAt: true },
-      });
-      if (recent) {
-        return ok({ ok: true, ...recent, duplicate: true, note: "Une ressource de même titre vient d'être créée : utilise update_my_article pour la modifier.", url: publicUrl(`/knowledge/${recent.slug}`) });
-      }
       const result = await createKnowledge(actor.userId, { ...fields, externalUrl: fields.externalUrl ?? "", isFree: true }, {
         submit,
         origin: { via: "mcp", tokenId: actor.tokenId },
+        // Un nouvel essai identique (réponse perdue) renvoie la ressource déjà créée.
+        dedupeWindowMs: DUPLICATE_WINDOW_MS,
       });
       if (!result.ok) return fail(result.error);
       return ok({ ...result, url: publicUrl(`/knowledge/${result.slug}`) });
@@ -363,6 +351,10 @@ export function createMcpServer(actor: ApiActor): McpServer {
         "Modifie une de mes ressources non publiée (brouillon, soumise ou refusée). Seuls les champs fournis changent. submit=true la (re)met en relecture, submit=false la repasse en brouillon.",
       inputSchema: {
         id: z.string().min(1).max(40).describe("Identifiant renvoyé par create_article ou list_my_articles"),
+        updatedAt: z
+          .string()
+          .datetime()
+          .describe("Champ updatedAt de la version lue (create_article, get_article ou list_my_articles) : la modification est refusée si la ressource a changé depuis"),
         title: articleFields.title.optional(),
         summary: articleFields.summary,
         content: articleFields.content.optional(),
@@ -377,12 +369,13 @@ export function createMcpServer(actor: ApiActor): McpServer {
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    async ({ id, submit, ...fields }) => {
+    async ({ id, updatedAt, submit, ...fields }) => {
       const denied = denyReason(actor, "write", { permission: "knowledge:create", verified: true });
       if (denied) return fail(denied);
       const changes = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
       const result = await updateOwnKnowledge(actor.userId, id, changes, {
         submit,
+        expectedUpdatedAt: new Date(updatedAt),
         origin: { via: "mcp", tokenId: actor.tokenId },
       });
       if (!result.ok) return fail(result.error);
