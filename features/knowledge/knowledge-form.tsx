@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { createKnowledgeAction } from "./actions";
+import { CoverField } from "./cover-field";
 import {
   KNOWLEDGE_LEVELS,
   KNOWLEDGE_TYPE_LABELS,
@@ -107,6 +108,8 @@ export function KnowledgeForm({ community, defaultType = "ARTICLE" }: { communit
           className={inputClass}
         />
       </label>
+
+      <CoverField />
 
       <fieldset className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
         <legend className="px-1 text-sm font-semibold">Accès à la ressource</legend>

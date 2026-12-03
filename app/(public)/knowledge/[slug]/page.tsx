@@ -23,6 +23,7 @@ import { CommentSection } from "@/features/comments/comment-section";
 import { SaveButton } from "@/features/bookmarks/save-button";
 import { isBookmarked } from "@/features/bookmarks/queries";
 import { ContentActions } from "@/features/content-management/content-actions";
+import { CoverEditor } from "@/features/knowledge/cover-field";
 import { promoteContentToFeedbackAction } from "@/features/product-feedback/actions";
 
 /** Page détail d'une ressource (Sprint 4) : rendu Markdown + modération. */
@@ -102,6 +103,13 @@ export default async function KnowledgeDetailPage({
       </div>
 
       <h1 className="mt-1 text-3xl font-bold tracking-tight">{item.title}</h1>
+      {item.coverImageUrl && (
+        <div className="mt-4 overflow-hidden rounded-xl border border-border bg-muted/40">
+          {/* Image entière sans recadrage : une affiche verticale reste lisible. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={item.coverImageUrl} alt="" className="mx-auto max-h-[520px] w-auto object-contain" />
+        </div>
+      )}
       <ContentShare title={item.title} path={`/knowledge/${encodeURIComponent(item.slug)}`} />
       <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
         <span>
@@ -174,6 +182,7 @@ export default async function KnowledgeDetailPage({
       <article className="mt-6">
         <Markdown>{item.content}</Markdown>
       </article>
+      {(isAuthor || isStaff) && <div className="mt-4"><CoverEditor id={item.id} updatedAt={item.updatedAt.toISOString()} current={item.coverImageUrl} /></div>}
       {(isAuthor || isStaff) && <div className="mt-4"><ContentActions entityType="KNOWLEDGE" entityId={item.id} title={item.title} body={item.content} returnPath={`/knowledge/${item.slug}`} /></div>}
       {isStaff && <form action={promoteContentToFeedbackAction} className="mt-2"><input type="hidden" name="sourceType" value="KNOWLEDGE"/><input type="hidden" name="sourceId" value={item.id}/><input type="hidden" name="sourceUrl" value={`/knowledge/${item.slug}`}/><input type="hidden" name="title" value={item.title}/><input type="hidden" name="description" value={item.summary ?? item.content.slice(0, 2000)}/><button className="text-xs font-medium text-accent underline">Transformer en demande produit</button></form>}
 

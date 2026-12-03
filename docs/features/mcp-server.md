@@ -31,6 +31,7 @@ Permet à chaque membre de brancher son assistant IA (Claude Code, Claude Deskto
 | `list_my_notifications` | read | Mes notifications |
 | `create_article` | write + e-mail vérifié | Brouillon (`submit=false`) ou soumission en relecture |
 | `update_my_article` | write + e-mail vérifié | Modifie une de mes ressources non publiée |
+| `set_article_cover` | write + e-mail vérifié (+ moderate pour la ressource d'un autre) | Ajoute, remplace ou retire la couverture, même publiée |
 | `list_submitted_articles`, `moderate_article` | moderate + rôle MODERATOR | File de relecture, publier/refuser |
 
 Une ressource soumise est publiée par un modérateur ou, à défaut, par le cron `knowledge-auto-publish` après le délai de relecture : c'est le même circuit que le formulaire du site.
@@ -47,3 +48,7 @@ Une ressource soumise est publiée par un modérateur ou, à défaut, par le cro
 2. Créer un jeton depuis `/dashboard/assistant-ia`.
 3. `claude mcp add --transport http afrocodeurs https://afrocodeurs.org/api/mcp --header "Authorization: Bearer afc_…"` puis demander `whoami` et une recherche.
 4. Vérifier qu'un appel sans jeton renvoie 401 et qu'un jeton révoqué est refusé.
+
+## Images de couverture
+
+`create_article`, `update_my_article` et `set_article_cover` acceptent `coverImageUrl`, uniquement pour une image déjà téléversée sur la plateforme (`/uploads/AAAA/MM/<uuid>.<jpg|png|webp|gif>` sur le site ou le stockage objet configuré, vérifié par `lib/cover.ts`). Une image hébergée ailleurs est refusée : pas de pistage des lecteurs ni d'image remplacée après relecture. Le téléversement se fait depuis le site (formulaire de ressource ou page de la ressource) ; le MCP n'envoie pas de fichiers.

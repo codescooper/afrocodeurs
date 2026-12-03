@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
 import { guard } from "@/lib/guard";
 import { awardVote } from "@/features/reputation/award";
 import { communityIdForMember } from "@/features/communities/posting";
-import { createKnowledge, moderateKnowledge } from "@/features/knowledge/service";
+import { hasRank } from "@/lib/permissions";
+import { createKnowledge, moderateKnowledge, setKnowledgeCover } from "@/features/knowledge/service";
 
 export type KnowledgeFormState = { error?: string; createdSlug?: string } | undefined;
 
@@ -37,6 +38,7 @@ export async function createKnowledgeAction(
       language: formData.get("language") || "fr",
       level: formData.get("level") || undefined,
       externalUrl: formData.get("externalUrl") || "",
+      coverImageUrl: formData.get("coverImageUrl") || "",
       provider: formData.get("provider") || undefined,
       durationMinutes: formData.get("durationMinutes") || undefined,
       isFree: formData.get("isFree") === "true",
@@ -117,4 +119,32 @@ export async function moderateKnowledgeAction(
       redirect(`/knowledge/${slug}?moderation=conflit`);
     }
   }
+}
+
+export type CoverFormState = { error?: string; success?: boolean } | undefined;
+
+/** Ajoute, remplace ou retire la couverture d'une ressource (auteur ou modérateur). */
+export async function setKnowledgeCoverAction(
+  _prev: CoverFormState,
+  formData: FormData,
+): Promise<CoverFormState> {
+  const g = await guard({ verified: true });
+  if (!g.ok) return { error: g.error };
+
+  const id = formData.get("id");
+  const cover = formData.get("coverImageUrl");
+  const version = formData.get("updatedAt");
+  if (typeof id !== "string" || typeof cover !== "string" || typeof version !== "string") {
+    return { error: "Requête invalide." };
+  }
+  const expectedUpdatedAt = new Date(version);
+  if (Number.isNaN(expectedUpdatedAt.getTime())) return { error: "Requête invalide." };
+
+  const result = await setKnowledgeCover(
+    { id: g.user.id, isStaff: hasRank(g.user.role, "MODERATOR") },
+    id,
+    cover.trim() || null,
+    { expectedUpdatedAt },
+  );
+  return result.ok ? { success: true } : { error: result.error };
 }

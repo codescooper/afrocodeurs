@@ -145,6 +145,7 @@ export default async function KnowledgePage({
               eyebrow={KNOWLEDGE_TYPE_LABELS[item.type]}
               badge={`${item.isFree ? "Gratuit" : "Payant"} · ${item.lastVerifiedAt ? "Vérifié" : "Non vérifié"}${item.community ? ` · ${item.community.name}` : ""}`}
               title={item.title}
+              image={item.coverImageUrl}
               description={item.summary ?? excerpt(item.content)}
               meta={
                 <>

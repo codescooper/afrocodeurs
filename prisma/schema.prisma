@@ -980,6 +980,7 @@ model Knowledge {
   language        String        @default("fr")
   level           String?
   externalUrl     String?
+  coverImageUrl   String?
   provider        String?
   durationMinutes Int?
   isFree          Boolean       @default(true)

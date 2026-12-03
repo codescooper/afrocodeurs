@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   createKnowledge: vi.fn(),
   updateOwnKnowledge: vi.fn(),
   moderateKnowledge: vi.fn(),
+  setKnowledgeCover: vi.fn(),
   rateLimit: vi.fn(),
   knowledgeFindMany: vi.fn(),
   knowledgeFindFirst: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("@/features/knowledge/service", () => ({
   createKnowledge: mocks.createKnowledge,
   updateOwnKnowledge: mocks.updateOwnKnowledge,
   moderateKnowledge: mocks.moderateKnowledge,
+  setKnowledgeCover: mocks.setKnowledgeCover,
 }));
 
 import { POST, GET } from "@/app/api/mcp/route";
@@ -237,6 +239,20 @@ describe("MCP endpoint", () => {
     const body = await res.json();
     expect(body.result?.isError ?? Boolean(body.error)).toBe(true);
     expect(mocks.createKnowledge).not.toHaveBeenCalled();
+  });
+
+  it("passes the cover to the service and lets staff change any cover only with the moderate scope", async () => {
+    const cover = "https://afrocodeurs.org/uploads/2026/12/0f8fad5b-d9cb-469f-a165-70867728950e.webp";
+    await call("create_article", { title: "Mon premier article", content: "Un contenu suffisamment long.", coverImageUrl: cover });
+    expect(mocks.createKnowledge.mock.calls[0][1]).toMatchObject({ coverImageUrl: cover });
+
+    mocks.setKnowledgeCover.mockResolvedValue({ ok: true, id: "k1", slug: "mon-article", status: "PUBLISHED", updatedAt: new Date() });
+    mocks.authenticate.mockResolvedValue(actor({ role: "ADMIN", scopes: ["read", "write"] }));
+    await call("set_article_cover", { id: "k1", updatedAt: "2026-12-02T10:00:00.000Z", coverImageUrl: cover });
+    expect(mocks.setKnowledgeCover.mock.calls[0][0]).toEqual({ id: "u1", isStaff: false });
+    mocks.authenticate.mockResolvedValue(actor({ role: "ADMIN", scopes: ["read", "write", "moderate"] }));
+    await call("set_article_cover", { id: "k1", updatedAt: "2026-12-02T10:00:00.000Z", coverImageUrl: "" });
+    expect(mocks.setKnowledgeCover.mock.calls[1].slice(0, 3)).toEqual([{ id: "u1", isStaff: true }, "k1", null]);
   });
 
   it("caps write calls per member", async () => {

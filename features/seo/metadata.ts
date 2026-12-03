@@ -16,8 +16,8 @@ const loaders = {
     return item && { title: item.name, description: item.description };
   },
   knowledge: async (slug: string) => {
-    const item = await db.knowledge.findFirst({ where: { slug, status: "PUBLISHED" }, select: { title: true, summary: true } });
-    return item && { title: item.title, description: item.summary || `Ressource partagée par la communauté tech africaine AfroCodeurs : ${item.title}.` };
+    const item = await db.knowledge.findFirst({ where: { slug, status: "PUBLISHED" }, select: { title: true, summary: true, coverImageUrl: true } });
+    return item && { title: item.title, description: item.summary || `Ressource partagée par la communauté tech africaine AfroCodeurs : ${item.title}.`, image: item.coverImageUrl };
   },
   forum: async (slug: string) => {
     const item = await db.question.findFirst({ where: { slug, status: { not: "CLOSED" } }, select: { title: true, body: true } });
@@ -51,5 +51,7 @@ const loaders = {
 
 export async function publicContentMetadata(kind: keyof typeof loaders, slug: string) {
   const item = await loaders[kind](slug);
-  return item ? publicMetadata(`/${kind}/${encodeURIComponent(slug)}`, item.title, item.description) : { robots: PRIVATE_ROBOTS };
+  return item
+    ? publicMetadata(`/${kind}/${encodeURIComponent(slug)}`, item.title, item.description, "image" in item ? (item.image as string | null) : null)
+    : { robots: PRIVATE_ROBOTS };
 }
