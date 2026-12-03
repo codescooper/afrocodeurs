@@ -315,6 +315,7 @@ model User {
   developmentGoals        DevelopmentGoal[]     @relation("GoalCreator")
   eventsAuthored          Event[]               @relation("EventOrganizer")
   eventRegistrations      EventRegistration[]
+  apiTokens               ApiToken[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1580,4 +1581,21 @@ model MemberUpdate {
   createdAt DateTime @default(now())
   @@unique([userId, externalId])
   @@index([approvedAt])
+}
+
+/// Jeton d'accès personnel (serveur MCP). Seule l'empreinte SHA-256 est stockée.
+model ApiToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tokenHash  String    @unique
+  prefix     String
+  scopes     String[]
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
 }

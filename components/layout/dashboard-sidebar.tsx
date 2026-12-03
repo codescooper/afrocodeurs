@@ -14,6 +14,7 @@ import {
   MessagesSquare,
   Megaphone,
   History,
+  Bot,
   type LucideIcon,
 } from "lucide-react";
 
@@ -43,6 +44,7 @@ const NAV_SECTIONS: { label: string; items: NavEntry[] }[] = [
     label: "Compte",
     items: [
       { label: "Profil", href: "/dashboard/profile", icon: User },
+      { label: "Mon assistant IA", href: "/dashboard/assistant-ia", icon: Bot },
       { label: "Paramètres", href: "/dashboard/settings", icon: Settings },
     ],
   },

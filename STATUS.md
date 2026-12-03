@@ -3,6 +3,12 @@
 **Dernière MAJ : 2026-12-02**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
 
+## Serveur MCP et audit - 2 decembre 2026
+
+- Audit complet (code, prod, securite) : `C:\Users\BEJ technologie\AppData\Roaming\Claude\side-session-notes\local_bde515b5-102c-4415-a8a7-8bca4fd17763\audit-plateforme-20261202.md`. Urgent : sauvegarde nocturne `awema-backup.timer` en echec depuis le 29/11 (etape SSH vers KVM1) ; e-mails Resend non livrables (67/263 comptes non verifies). Puis : quotas IP contournables (`X-Forwarded-For`), aucun en-tete de securite, `/api/newsletter|presence|visits` sans quota, URLs `data:` acceptees, `/events/new` en 500 pour un anonyme, Sentry inactif.
+- Branche `feat/mcp-server` : serveur MCP `/api/mcp` (Streamable HTTP sans etat, SDK officiel), jetons personnels `ApiToken` (empreinte SHA-256, portees read/write/moderate, expiration, revocation), page `/dashboard/assistant-ia`, regles metier des ressources extraites dans `features/knowledge/service.ts` (partagees site + MCP). Doc : `docs/features/mcp-server.md`. Brouillon de l'article guide : `docs/articles/guide-mcp-afrocodeurs.md` (a publier par codescooper via le MCP, avec feu vert).
+- Migration a appliquer en prod au deploiement : `20261202120000_api_tokens` (additive).
+
 ## Deploiement de main - 2 decembre 2026
 
 - Production = `main` `b30fb97` (#103 a #110), image `afrocodeurs-web:main-b30fb97`, construite sur le VPS sans patch serveur (`/opt/afrocodeurs/main-b30fb97-20261202T073203Z`). Seul `afro-web` recree ; autres services inchanges.
@@ -264,7 +270,7 @@
 
 ## ⏭️ Prochaine action
 
-**Verifier un domaine d'envoi dans Resend (enregistrements DNS) puis basculer `EMAIL_FROM` dessus en production, pour que les e-mails d'inscription et de reinitialisation arrivent a toutes les adresses.**
+**Relire et fusionner la PR du serveur MCP, puis la deployer (migration `20261202120000_api_tokens`) et publier l'article guide via le MCP avec le compte codescooper.**
 
 ## ⚠️ Risques
 

@@ -1,0 +1,125 @@
+import { redirect } from "next/navigation";
+import Link from "next/link";
+
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { allowedScopes } from "@/lib/api-token";
+import { siteUrl } from "@/lib/seo";
+import { TokenForm } from "@/features/mcp/token-form";
+import { revokeApiTokenAction } from "@/features/mcp/token-actions";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Mon assistant IA" };
+
+function formatDate(date: Date | null) {
+  return date ? date.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "jamais";
+}
+
+export default async function AssistantIaPage() {
+  const session = await auth();
+  if (!session?.user) redirect("/login?callbackUrl=/dashboard/assistant-ia");
+
+  const tokens = await db.apiToken.findMany({
+    where: { userId: session.user.id },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: { id: true, name: true, prefix: true, scopes: true, createdAt: true, lastUsedAt: true, expiresAt: true, revokedAt: true },
+  });
+  const now = new Date();
+  const endpoint = siteUrl("/api/mcp");
+
+  const claudeCode = `claude mcp add --transport http afrocodeurs ${endpoint} --header "Authorization: Bearer afc_TON_JETON"`;
+  const cursor = JSON.stringify(
+    { mcpServers: { afrocodeurs: { url: endpoint, headers: { Authorization: "Bearer afc_TON_JETON" } } } },
+    null,
+    2,
+  );
+  const desktop = JSON.stringify(
+    {
+      mcpServers: {
+        afrocodeurs: {
+          command: "npx",
+          args: ["-y", "mcp-remote", endpoint, "--header", "Authorization:${AFROCODEURS_TOKEN}"],
+          env: { AFROCODEURS_TOKEN: "Bearer afc_TON_JETON" },
+        },
+      },
+    },
+    null,
+    2,
+  );
+
+  return (
+    <main className="mx-auto max-w-4xl space-y-8 p-6">
+      <header className="space-y-2">
+        <p className="text-sm text-muted-foreground">AFROCODEURS · MCP</p>
+        <h1 className="text-3xl font-bold">Mon assistant IA</h1>
+        <p>
+          Connecte Claude, Cursor, VS Code ou tout client compatible MCP à AfroCodeurs : ton assistant peut chercher dans
+          les ressources, l’Atlas, les opportunités et les événements, et — si tu le lui permets — rédiger tes articles.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Adresse du serveur : <code className="break-all">{endpoint}</code>
+        </p>
+      </header>
+
+      <section className="space-y-4 rounded-xl border p-5">
+        <h2 className="text-xl font-semibold">Créer un jeton d’accès</h2>
+        <p className="text-sm text-muted-foreground">
+          Le jeton agit en ton nom, avec au plus les droits de ton compte. Garde-le secret comme un mot de passe et révoque-le
+          dès qu’un appareil ne sert plus. Une ressource rédigée par ton assistant reste un brouillon privé tant que tu ne
+          demandes pas sa soumission.
+        </p>
+        <TokenForm scopes={allowedScopes(session.user.role)} />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Mes jetons</h2>
+        {!tokens.length && <p>Aucun jeton pour l’instant.</p>}
+        {tokens.map((t) => {
+          const active = !t.revokedAt && t.expiresAt > now;
+          return (
+            <article key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
+              <div className="space-y-1">
+                <p className="font-semibold">
+                  {t.name} <code className="text-sm text-muted-foreground">{t.prefix}…</code>
+                </p>
+                <p className="text-sm">Droits : {t.scopes.join(", ")}</p>
+                <p className="text-sm text-muted-foreground">
+                  Créé le {formatDate(t.createdAt)} · dernière utilisation : {formatDate(t.lastUsedAt)} ·{" "}
+                  {t.revokedAt ? `révoqué le ${formatDate(t.revokedAt)}` : active ? `expire le ${formatDate(t.expiresAt)}` : "expiré"}
+                </p>
+              </div>
+              {active && (
+                <form action={revokeApiTokenAction}>
+                  <input type="hidden" name="id" value={t.id} />
+                  <button className="rounded-lg border px-4 py-2 hover:bg-muted">Révoquer</button>
+                </form>
+              )}
+            </article>
+          );
+        })}
+      </section>
+
+      <section className="space-y-4 rounded-xl border p-5">
+        <h2 className="text-xl font-semibold">Brancher ton assistant</h2>
+        <p>Remplace <code>afc_TON_JETON</code> par le jeton copié.</p>
+        <div className="space-y-2">
+          <h3 className="font-semibold">Claude Code (terminal)</h3>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm"><code>{claudeCode}</code></pre>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-semibold">Cursor (<code>.cursor/mcp.json</code>) ou VS Code</h3>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm"><code>{cursor}</code></pre>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-semibold">Claude Desktop (<code>claude_desktop_config.json</code>, via mcp-remote)</h3>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm"><code>{desktop}</code></pre>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Essaie ensuite : « Cherche sur AfroCodeurs des ressources sur Flutter » ou « Rédige un brouillon d’article sur mon
+          dernier projet ». Le guide complet est sur <Link className="underline" href="/knowledge">les ressources</Link>.
+        </p>
+      </section>
+    </main>
+  );
+}
