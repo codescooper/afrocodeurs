@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
+  findFirst: vi.fn(),
+  queryRaw: vi.fn(),
   create: vi.fn(),
   updateMany: vi.fn(),
   audit: vi.fn(),
@@ -9,9 +11,11 @@ const mocks = vi.hoisted(() => ({
   award: vi.fn(),
 }));
 
+const tx = vi.hoisted(() => ({ marker: "transaction-client" }) as Record<string, unknown>);
 vi.mock("@/lib/db", () => {
-  const knowledge = { findUnique: mocks.findUnique, create: mocks.create, updateMany: mocks.updateMany };
-  return { db: { knowledge, $transaction: (fn: (tx: unknown) => unknown) => fn({ knowledge }) } };
+  const knowledge = { findUnique: mocks.findUnique, findFirst: mocks.findFirst, create: mocks.create, updateMany: mocks.updateMany };
+  Object.assign(tx, { knowledge, $queryRaw: mocks.queryRaw });
+  return { db: { knowledge, $transaction: (fn: (client: unknown) => unknown) => fn(tx) } };
 });
 vi.mock("@/lib/guard", () => ({ invalidMessage: (e: { issues: { message: string }[] }) => e.issues[0]?.message ?? "invalide" }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -45,20 +49,38 @@ describe("knowledge service", () => {
     );
     expect(result).toMatchObject({ ok: true, status: "DRAFT" });
     expect(mocks.create.mock.calls[0][0].data).toMatchObject({ authorId: "author", status: "DRAFT" });
-    expect(mocks.audit).toHaveBeenCalledWith(
-      expect.objectContaining({ metadata: { via: "mcp", tokenId: "tok" } }),
-      expect.objectContaining({ knowledge: expect.anything() }),
-    );
+    expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ metadata: { via: "mcp", tokenId: "tok" } }), tx);
   });
 
   it("retries with a new slug when a concurrent create took the same one", async () => {
-    mocks.findUnique.mockResolvedValue(null);
+    const taken = new Set<string>();
+    mocks.findUnique.mockImplementation(({ where }) => Promise.resolve(taken.has(where.slug) ? { id: "other" } : null));
     mocks.create
-      .mockRejectedValueOnce(Object.assign(new Error("unique"), { code: "P2002" }))
+      .mockImplementationOnce(({ data }) => {
+        taken.add(data.slug); // l'autre requête a pris ce slug entre la lecture et l'insertion
+        return Promise.reject(Object.assign(new Error("unique"), { code: "P2002" }));
+      })
       .mockImplementation(({ data }) => Promise.resolve({ id: "k2", updatedAt: readAt, ...data }));
     const result = await createKnowledge("author", { title: "Mon article", content: "Un contenu suffisamment long.", type: "ARTICLE" }, { submit: false });
     expect(result.ok).toBe(true);
-    expect(mocks.create).toHaveBeenCalledTimes(2);
+    const [first, second] = mocks.create.mock.calls.map((c) => c[0].data.slug);
+    expect(second).not.toBe(first);
+    expect(result).toMatchObject({ slug: second });
+  });
+
+  it("returns an identical recent creation under a member lock instead of duplicating it", async () => {
+    mocks.findFirst.mockResolvedValue({ id: "k1", slug: "mon-article", status: "DRAFT", updatedAt: readAt });
+    const result = await createKnowledge(
+      "author",
+      { title: "Mon article", content: "Un contenu suffisamment long.", type: "ARTICLE" },
+      { submit: false, dedupeWindowMs: 600_000 },
+    );
+    expect(result).toMatchObject({ ok: true, id: "k1", duplicate: true });
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(1);
+    const where = mocks.findFirst.mock.calls[0][0].where;
+    expect(where).toMatchObject({ authorId: "author", title: "Mon article", content: "Un contenu suffisamment long.", type: "ARTICLE", language: "fr", summary: null, externalUrl: null });
+    expect(where).not.toHaveProperty("status");
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 
   it("rejects non-http external links", async () => {
@@ -87,13 +109,28 @@ describe("knowledge service", () => {
     expect(result).toMatchObject({ ok: true, status: "SUBMITTED" });
     const call = mocks.updateMany.mock.calls[0][0];
     expect(call.where).toEqual({ id: "k1", authorId: "author", updatedAt: readAt, status: { in: ["DRAFT", "SUBMITTED", "REJECTED"] } });
-    expect(call.data).toEqual({ title: "Nouveau titre", status: "SUBMITTED" });
+    expect(call.data).toEqual({ title: "Nouveau titre", status: "SUBMITTED", updatedAt: expect.any(Date) });
+    expect(call.data.updatedAt.getTime()).toBeGreaterThan(readAt.getTime());
+  });
+
+  it("refuses an edit based on an older version than the stored one", async () => {
+    mocks.findUnique.mockResolvedValue(draft);
+    const result = await updateOwnKnowledge("author", "k1", { title: "Nouveau titre" }, { submit: false, expectedUpdatedAt: new Date("2026-12-02T09:00:00Z") });
+    expect(result.ok).toBe(false);
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("does not revalidate an unchanged legacy link on unrelated edits", async () => {
+    mocks.findUnique.mockResolvedValueOnce({ ...draft, externalUrl: "ftp://old.example/file" }).mockResolvedValueOnce({ updatedAt: new Date() });
+    const result = await updateOwnKnowledge("author", "k1", { title: "Nouveau titre" }, { submit: false });
+    expect(result.ok).toBe(true);
+    expect(mocks.updateMany.mock.calls[0][0].data).not.toHaveProperty("externalUrl");
   });
 
   it("clears the external link with an empty string", async () => {
     mocks.findUnique.mockResolvedValueOnce(draft).mockResolvedValueOnce({ updatedAt: new Date() });
     await updateOwnKnowledge("author", "k1", { externalUrl: "" }, { submit: false });
-    expect(mocks.updateMany.mock.calls[0][0].data).toEqual({ externalUrl: null, status: "DRAFT" });
+    expect(mocks.updateMany.mock.calls[0][0].data).toEqual({ externalUrl: null, status: "DRAFT", updatedAt: expect.any(Date) });
   });
 
   it("reports a conflict when the resource changed since it was read", async () => {
@@ -129,13 +166,15 @@ describe("knowledge service", () => {
     expect(mocks.award).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps an applied decision successful when the notification fails", async () => {
+  it("keeps an applied decision successful and still rewards when the notification fails", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mocks.findUnique.mockResolvedValueOnce(submitted).mockResolvedValueOnce({ updatedAt: new Date() });
     mocks.notify.mockRejectedValueOnce(new Error("push down"));
-    const result = await moderateKnowledge("mod", "k1", "reject");
-    expect(result).toMatchObject({ ok: true, status: "REJECTED" });
-    expect(mocks.audit).toHaveBeenCalledTimes(1);
+    const result = await moderateKnowledge("mod", "k1", "publish");
+    expect(result).toMatchObject({ ok: true, status: "PUBLISHED" });
+    expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), tx);
+    expect(mocks.award).toHaveBeenCalledTimes(1);
+    expect(mocks.updateMany.mock.calls[0][0].data.updatedAt.getTime()).toBeGreaterThan(readAt.getTime());
     expect(log).toHaveBeenCalled();
     log.mockRestore();
   });

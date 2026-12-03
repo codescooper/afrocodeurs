@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { db } from "@/lib/db";
 import { guard } from "@/lib/guard";
@@ -98,9 +99,22 @@ export async function moderateKnowledgeAction(
   if (typeof id !== "string") return;
   if (decision !== "publish" && decision !== "reject") return;
 
+  // La décision porte toujours sur la version affichée au modérateur.
   const reviewed = formData.get("updatedAt");
-  const expectedUpdatedAt = typeof reviewed === "string" && reviewed ? new Date(reviewed) : undefined;
-  if (expectedUpdatedAt && Number.isNaN(expectedUpdatedAt.getTime())) return;
+  if (typeof reviewed !== "string" || !reviewed) return;
+  const expectedUpdatedAt = new Date(reviewed);
+  if (Number.isNaN(expectedUpdatedAt.getTime())) return;
 
-  await moderateKnowledge(g.user.id, id, decision, { expectedUpdatedAt });
+  const result = await moderateKnowledge(g.user.id, id, decision, { expectedUpdatedAt });
+  if (!result.ok) {
+    // Conflit (ressource modifiée depuis la relecture) : on rafraîchit les listes
+    // et on renvoie le modérateur sur la nouvelle version avec un message.
+    revalidatePath("/admin");
+    revalidatePath("/knowledge");
+    const slug = formData.get("slug");
+    if (typeof slug === "string" && slug) {
+      revalidatePath(`/knowledge/${slug}`);
+      redirect(`/knowledge/${slug}?moderation=conflit`);
+    }
+  }
 }
