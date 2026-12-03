@@ -36,24 +36,29 @@ export async function createApiTokenAction(
   const scopes = sanitizeScopes(formData.getAll("scopes").map(String), g.user.role);
   const now = new Date();
 
-  const active = await db.apiToken.count({
-    where: { userId: g.user.id, revokedAt: null, expiresAt: { gt: now } },
+  const token = generateApiToken();
+  // Verrou par membre : deux créations simultanées ne peuvent pas dépasser le plafond.
+  const created = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${g.user.id} FOR UPDATE`;
+    const active = await tx.apiToken.count({
+      where: { userId: g.user.id, revokedAt: null, expiresAt: { gt: now } },
+    });
+    if (active >= MAX_ACTIVE_TOKENS) return false;
+    await tx.apiToken.create({
+      data: {
+        userId: g.user.id,
+        name,
+        tokenHash: token.hash,
+        prefix: token.prefix,
+        scopes,
+        expiresAt: new Date(now.getTime() + days * DAY_MS),
+      },
+    });
+    return true;
   });
-  if (active >= MAX_ACTIVE_TOKENS) {
+  if (!created) {
     return { error: `Tu as déjà ${MAX_ACTIVE_TOKENS} jetons actifs : révoque-en un avant d'en créer un autre.` };
   }
-
-  const token = generateApiToken();
-  await db.apiToken.create({
-    data: {
-      userId: g.user.id,
-      name,
-      tokenHash: token.hash,
-      prefix: token.prefix,
-      scopes,
-      expiresAt: new Date(now.getTime() + days * DAY_MS),
-    },
-  });
 
   revalidatePath("/dashboard/assistant-ia");
   return { token: token.raw, name };

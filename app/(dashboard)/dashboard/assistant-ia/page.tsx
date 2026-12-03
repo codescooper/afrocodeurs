@@ -19,13 +19,23 @@ export default async function AssistantIaPage() {
   const session = await auth();
   if (!session?.user) redirect("/login?callbackUrl=/dashboard/assistant-ia");
 
-  const tokens = await db.apiToken.findMany({
-    where: { userId: session.user.id },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    select: { id: true, name: true, prefix: true, scopes: true, createdAt: true, lastUsedAt: true, expiresAt: true, revokedAt: true },
-  });
   const now = new Date();
+  const tokenFields = { id: true, name: true, prefix: true, scopes: true, createdAt: true, lastUsedAt: true, expiresAt: true, revokedAt: true } as const;
+  // Tous les jetons actifs sont listés (donc révocables) ; l'historique est limité.
+  const [activeTokens, pastTokens] = await Promise.all([
+    db.apiToken.findMany({
+      where: { userId: session.user.id, revokedAt: null, expiresAt: { gt: now } },
+      orderBy: { createdAt: "desc" },
+      select: tokenFields,
+    }),
+    db.apiToken.findMany({
+      where: { userId: session.user.id, OR: [{ revokedAt: { not: null } }, { expiresAt: { lte: now } }] },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: tokenFields,
+    }),
+  ]);
+  const tokens = [...activeTokens, ...pastTokens];
   const endpoint = siteUrl("/api/mcp");
 
   const claudeCode = `claude mcp add --transport http afrocodeurs ${endpoint} --header "Authorization: Bearer afc_TON_JETON"`;
@@ -85,7 +95,7 @@ export default async function AssistantIaPage() {
                 </p>
                 <p className="text-sm">Droits : {t.scopes.join(", ")}</p>
                 <p className="text-sm text-muted-foreground">
-                  Créé le {formatDate(t.createdAt)} · dernière utilisation : {formatDate(t.lastUsedAt)} ·{" "}
+                  Créé le {formatDate(t.createdAt)} · dernière utilisation (à 5 min près) : {formatDate(t.lastUsedAt)} ·{" "}
                   {t.revokedAt ? `révoqué le ${formatDate(t.revokedAt)}` : active ? `expire le ${formatDate(t.expiresAt)}` : "expiré"}
                 </p>
               </div>

@@ -9,7 +9,46 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const REQUEST_LIMIT = { max: 120, windowMs: 60 * 1000 };
+const CLIENT_LIMIT = { max: 300, windowMs: 60 * 1000 };
 const MAX_BODY_BYTES = 256 * 1024;
+
+class BodyTooLargeError extends Error {}
+
+/** Lit le corps en s'arrêtant dès que la limite est dépassée (Content-Length n'est pas fiable). */
+async function readLimitedBody(request: Request, maxBytes: number): Promise<Uint8Array> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new BodyTooLargeError();
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new BodyTooLargeError();
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
+/** Clé de quota du client avant authentification (adresse transmise par le proxy). */
+function clientKey(request: Request): string {
+  const ip =
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-real-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  return `mcp-client:${ip || "unknown"}`;
+}
 
 function jsonRpcError(status: number, message: string, headers?: Record<string, string>) {
   return Response.json(
@@ -30,6 +69,12 @@ async function handle(request: Request): Promise<Response> {
     return jsonRpcError(403, "Origine non autorisée.");
   }
 
+  // Quota global par client AVANT toute requête en base (jetons invalides compris).
+  const pre = rateLimit(clientKey(request), CLIENT_LIMIT.max, CLIENT_LIMIT.windowMs);
+  if (!pre.ok) {
+    return jsonRpcError(429, "Trop de requêtes, réessaie plus tard.", { "Retry-After": String(pre.retryAfterSec) });
+  }
+
   const raw = bearerToken(request.headers.get("authorization"));
   const actor = raw ? await authenticateApiToken(raw) : null;
   if (!actor) {
@@ -43,8 +88,18 @@ async function handle(request: Request): Promise<Response> {
     return jsonRpcError(429, "Trop de requêtes, réessaie plus tard.", { "Retry-After": String(limit.retryAfterSec) });
   }
 
-  const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > MAX_BODY_BYTES) return jsonRpcError(413, "Requête trop volumineuse.");
+  let body: Uint8Array;
+  try {
+    body = await readLimitedBody(request, MAX_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) return jsonRpcError(413, "Requête trop volumineuse.");
+    throw error;
+  }
+  const bounded = new Request(request.url, {
+    method: request.method,
+    headers: request.headers,
+    body: body.byteLength ? (body as BodyInit) : undefined,
+  });
 
   const server = createMcpServer(actor);
   const transport = new WebStandardStreamableHTTPServerTransport({
@@ -53,7 +108,7 @@ async function handle(request: Request): Promise<Response> {
   });
   await server.connect(transport);
   try {
-    return await transport.handleRequest(request);
+    return await transport.handleRequest(bounded);
   } finally {
     void server.close().catch(() => undefined);
   }

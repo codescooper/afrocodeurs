@@ -12,9 +12,14 @@ type AuditInput = {
   metadata?: Prisma.InputJsonValue;
 };
 
-/** Interface unique de l'historique : toute mutation utilisateur passe ici. */
-export async function recordAudit(input: AuditInput) {
-  return db.auditLog.create({
+type AuditClient = { auditLog: Pick<typeof db.auditLog, "create"> };
+
+/**
+ * Interface unique de l'historique : toute mutation utilisateur passe ici.
+ * Passer le client d'une transaction pour rendre l'audit atomique avec la mutation.
+ */
+export async function recordAudit(input: AuditInput, client: AuditClient = db) {
+  return client.auditLog.create({
     data: {
       actorId: input.actorId,
       action: input.action,
