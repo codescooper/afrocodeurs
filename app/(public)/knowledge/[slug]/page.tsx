@@ -28,10 +28,13 @@ import { promoteContentToFeedbackAction } from "@/features/product-feedback/acti
 /** Page détail d'une ressource (Sprint 4) : rendu Markdown + modération. */
 export default async function KnowledgeDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ moderation?: string }>;
 }) {
   const { slug } = await params;
+  const { moderation } = await searchParams;
   const session = await auth();
 
   const item = await db.knowledge.findUnique({
@@ -176,6 +179,11 @@ export default async function KnowledgeDetailPage({
 
       {canModerate && (
         <div className="mt-10 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-4">
+          {moderation === "conflit" && (
+            <p role="alert" className="w-full text-sm text-destructive">
+              La ressource a été modifiée depuis ta relecture : relis cette nouvelle version avant de décider.
+            </p>
+          )}
           <span className="text-sm font-medium">Modération :</span>
           <form action={moderateKnowledgeAction}>
             <input type="hidden" name="id" value={item.id} />

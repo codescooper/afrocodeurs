@@ -77,7 +77,9 @@ describe("knowledge service", () => {
     );
     expect(result).toMatchObject({ ok: true, id: "k1", duplicate: true });
     expect(mocks.queryRaw).toHaveBeenCalledTimes(1);
-    expect(mocks.findFirst.mock.calls[0][0].where).toMatchObject({ authorId: "author", title: "Mon article", content: "Un contenu suffisamment long.", status: "DRAFT" });
+    const where = mocks.findFirst.mock.calls[0][0].where;
+    expect(where).toMatchObject({ authorId: "author", title: "Mon article", content: "Un contenu suffisamment long.", type: "ARTICLE", language: "fr", summary: null, externalUrl: null });
+    expect(where).not.toHaveProperty("status");
     expect(mocks.create).not.toHaveBeenCalled();
   });
 

@@ -351,8 +351,7 @@ export function createMcpServer(actor: ApiActor): McpServer {
         "Modifie une de mes ressources non publiée (brouillon, soumise ou refusée). Seuls les champs fournis changent. submit=true la (re)met en relecture, submit=false la repasse en brouillon.",
       inputSchema: {
         id: z.string().min(1).max(40).describe("Identifiant renvoyé par create_article ou list_my_articles"),
-        updatedAt: z
-          .string()
+        updatedAt: z.iso
           .datetime()
           .describe("Champ updatedAt de la version lue (create_article, get_article ou list_my_articles) : la modification est refusée si la ressource a changé depuis"),
         title: articleFields.title.optional(),
@@ -416,8 +415,7 @@ export function createMcpServer(actor: ApiActor): McpServer {
       inputSchema: {
         id: z.string().min(1).max(40),
         decision: z.enum(["publish", "reject"]),
-        updatedAt: z
-          .string()
+        updatedAt: z.iso
           .datetime()
           .describe("Champ updatedAt de la version relue (renvoyé par get_article ou list_submitted_articles)"),
       },

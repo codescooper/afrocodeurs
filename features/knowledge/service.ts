@@ -40,7 +40,7 @@ function auditMetadata(origin?: AuditOrigin): Prisma.InputJsonValue | undefined 
  * deux écritures dans la même milliseconde ne peuvent pas produire la même
  * version, donc une écriture conditionnée à l'ancienne version échoue toujours.
  */
-function nextVersion(previous: Date): Date {
+export function nextVersion(previous: Date): Date {
   return new Date(Math.max(Date.now(), previous.getTime() + 1));
 }
 
@@ -91,7 +91,11 @@ export async function createKnowledge(
               authorId,
               title: d.title,
               content: d.content,
-              status: opts.submit ? "SUBMITTED" : "DRAFT",
+              summary: orNull(d.summary),
+              type: d.type,
+              language: d.language,
+              externalUrl: orNull(d.externalUrl),
+              // Tous statuts : une ressource déjà modérée reste reconnue lors d'un nouvel essai.
               createdAt: { gte: new Date(Date.now() - opts.dedupeWindowMs) },
             },
             orderBy: { createdAt: "desc" },

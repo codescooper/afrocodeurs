@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { guard } from "@/lib/guard";
 import { hasRank } from "@/lib/permissions";
 import { recordAudit } from "@/features/audit/log";
+import { nextVersion } from "@/features/knowledge/service";
 
 export type ContentMutationState = { error?: string; success?: boolean } | undefined;
 type EditableType = Extract<EntityType, "QUESTION" | "ANSWER" | "COMMENT" | "KNOWLEDGE" | "PROBLEM">;
@@ -62,7 +63,12 @@ export async function updateUserContentAction(
   } else if (entityType === "KNOWLEDGE") {
     if (!title) return { error: "Le titre est requis." };
     after = { title, content: body };
-    await db.knowledge.update({ where: { id: entityId }, data: after });
+    // Version strictement croissante : une modération ne peut pas porter sur la version précédente.
+    const current = await db.knowledge.findUnique({ where: { id: entityId }, select: { updatedAt: true } });
+    await db.knowledge.update({
+      where: { id: entityId },
+      data: { ...after, ...(current ? { updatedAt: nextVersion(current.updatedAt) } : {}) },
+    });
   } else {
     if (!title) return { error: "Le titre est requis." };
     after = { title, description: body };
