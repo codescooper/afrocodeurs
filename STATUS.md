@@ -1,7 +1,16 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-12-02**
+**Dernière MAJ : 2026-12-03**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
+
+## Deploiement du serveur MCP - 3 decembre 2026
+
+- Production = `main` `e44aac9` (#113, #114, #115), image `afrocodeurs-web:main-e44aac9`, construite sur le VPS (`/opt/afrocodeurs/main-e44aac9-20261203T152234Z`). Seul `afro-web` recree ; autres services inchanges.
+- Sauvegarde avant bascule : `/opt/afrocodeurs/backups/main-e44aac9-20261203T152234Z` (dump verifie 527 entrees + SHA256, `compose.json`). Copie aussi `compose.json.before-main-e44aac9-20261203T152234Z`.
+- Migration appliquee : `20261202120000_api_tokens` (table `ApiToken`, additive).
+- Recette : `/api/health` ok (base ok), conteneur healthy sans redemarrage, journaux sans erreur. Pages publiques en 200, `/dashboard/assistant-ia` et `/admin` -> connexion. `/api/mcp` : 401 + `WWW-Authenticate` sans jeton ou jeton invalide, 405 en GET, 403 depuis une origine etrangere.
+- Reste non verifie : appel MCP authentifie avec un vrai jeton (creation du jeton par le proprietaire sur `/dashboard/assistant-ia`).
+- Retour arriere : verifier d'abord que l'image en production est toujours `afrocodeurs-web:main-e44aac9` (sinon un deploiement plus recent a eu lieu : ne pas restaurer cette sauvegarde), puis restaurer `compose.json` de la sauvegarde (image `afrocodeurs-web:main-b30fb97`) et recreer `afro-web` seul. Pas de rollback SQL (table additive).
 
 ## Serveur MCP et audit - 2 decembre 2026
 
@@ -270,7 +279,7 @@
 
 ## ⏭️ Prochaine action
 
-**Relire et fusionner la PR du serveur MCP, puis la deployer (migration `20261202120000_api_tokens`) et publier l'article guide via le MCP avec le compte codescooper.**
+**Creer un jeton sur `/dashboard/assistant-ia` (compte codescooper, portees `read` + `write` + `moderate` : la case `read` seule est cochee par defaut), valider le MCP en direct, puis publier l'article guide `docs/articles/guide-mcp-afrocodeurs.md` via le MCP apres relecture.**
 
 ## ⚠️ Risques
 
