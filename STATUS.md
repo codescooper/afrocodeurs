@@ -3,6 +3,15 @@
 **Dernière MAJ : 2026-12-03**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
 
+## Couverture des ressources - 3 decembre 2026
+
+- Production = `main` `32b7d5d` (#116, #117), image `afrocodeurs-web:main-32b7d5d` (`/opt/afrocodeurs/main-32b7d5d-20261203T183506Z`). Seul `afro-web` recree.
+- Fonction : image de couverture facultative des ressources (`Knowledge.coverImageUrl`), limitee aux images televersees sur la plateforme (`lib/cover.ts`). Formulaire de creation, gestion sur la page de la ressource (auteur ou moderateur, meme publiee), vignette des listes, image de partage, outils MCP (`coverImageUrl`, `set_article_cover`).
+- Sauvegarde avant bascule : `/opt/afrocodeurs/backups/main-32b7d5d-20261203T183506Z` (dump verifie 533 entrees + SHA256, `compose.json`). Migration appliquee : `20261203160000_knowledge_cover` (additive).
+- Recette : `/api/health` ok, conteneur healthy sans redemarrage, journaux sans erreur, `/knowledge` et une page ressource en 200, `/api/mcp` 401 sans jeton.
+- Affiche du guide MCP conservee hors depot : `couverture-guide-mcp.webp` dans le dossier de notes de session (format vertical 941x1672 ; une version paysage 1200x630 rendrait mieux les apercus de partage).
+- Retour arriere : verifier que l'image en production est toujours `main-32b7d5d`, puis restaurer `compose.json` de la sauvegarde (image `main-e44aac9`) et recreer `afro-web` seul.
+
 ## Deploiement du serveur MCP - 3 decembre 2026
 
 - Production = `main` `e44aac9` (#113, #114, #115), image `afrocodeurs-web:main-e44aac9`, construite sur le VPS (`/opt/afrocodeurs/main-e44aac9-20261203T152234Z`). Seul `afro-web` recree ; autres services inchanges.
@@ -279,7 +288,7 @@
 
 ## ⏭️ Prochaine action
 
-**Creer un jeton sur `/dashboard/assistant-ia` (compte codescooper, portees `read` + `write` + `moderate` : la case `read` seule est cochee par defaut), valider le MCP en direct, puis publier l'article guide `docs/articles/guide-mcp-afrocodeurs.md` via le MCP apres relecture.**
+**Publier l'article guide `docs/articles/guide-mcp-afrocodeurs.md` via le MCP (compte codescooper, depuis une session ou le serveur `afrocodeurs` est configure), puis lui ajouter l'affiche en couverture depuis sa page.**
 
 ## ⚠️ Risques
 
