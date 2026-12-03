@@ -8,6 +8,7 @@ import { knowledgeSchema } from "@/lib/validators";
 import { notify } from "@/features/notifications/notify";
 import { award } from "@/features/reputation/award";
 import { recordAudit } from "@/features/audit/log";
+import { COVER_URL_ERROR, isUploadedImageUrl } from "@/lib/cover";
 
 /**
  * Règles métier des ressources (articles, tutoriels…), partagées entre les
@@ -26,7 +27,7 @@ export type KnowledgeResult =
 type AuditOrigin = { via?: "web" | "mcp"; tokenId?: string };
 
 const EDITABLE_FIELDS = [
-  "title", "summary", "content", "type", "language", "level", "externalUrl", "provider", "durationMinutes", "isFree",
+  "title", "summary", "content", "type", "language", "level", "externalUrl", "coverImageUrl", "provider", "durationMinutes", "isFree",
 ] as const;
 const SLUG_ATTEMPTS = 3;
 
@@ -76,6 +77,7 @@ export async function createKnowledge(
   const parsed = knowledgeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: invalidMessage(parsed.error) };
   const d = parsed.data;
+  if (d.coverImageUrl && !isUploadedImageUrl(d.coverImageUrl)) return { ok: false, error: COVER_URL_ERROR };
 
   for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt++) {
     const slug = await uniqueSlug(d.title, "ressource", async (s) =>
@@ -95,6 +97,7 @@ export async function createKnowledge(
               type: d.type,
               language: d.language,
               externalUrl: orNull(d.externalUrl),
+              coverImageUrl: orNull(d.coverImageUrl),
               // Tous statuts : une ressource déjà modérée reste reconnue lors d'un nouvel essai.
               createdAt: { gte: new Date(Date.now() - opts.dedupeWindowMs) },
             },
@@ -112,6 +115,7 @@ export async function createKnowledge(
             language: d.language,
             level: orNull(d.level),
             externalUrl: orNull(d.externalUrl),
+            coverImageUrl: orNull(d.coverImageUrl),
             provider: orNull(d.provider),
             durationMinutes: d.durationMinutes ?? null,
             isFree: d.isFree,
@@ -193,6 +197,7 @@ export async function updateOwnKnowledge(
     level: existing.level ?? undefined,
     // Un lien déjà enregistré n'est revalidé que s'il est modifié (anciennes règles plus souples).
     externalUrl: "",
+    coverImageUrl: "",
     provider: existing.provider ?? undefined,
     durationMinutes: existing.durationMinutes ?? undefined,
     isFree: existing.isFree,
@@ -201,6 +206,9 @@ export async function updateOwnKnowledge(
   const parsed = knowledgeSchema.safeParse(merged);
   if (!parsed.success) return { ok: false, error: invalidMessage(parsed.error) };
   const d = parsed.data;
+  if (supplied.includes("coverImageUrl") && d.coverImageUrl && !isUploadedImageUrl(d.coverImageUrl)) {
+    return { ok: false, error: COVER_URL_ERROR };
+  }
   const normalized: Record<(typeof EDITABLE_FIELDS)[number], unknown> = {
     title: d.title,
     summary: orNull(d.summary),
@@ -209,6 +217,7 @@ export async function updateOwnKnowledge(
     language: d.language,
     level: orNull(d.level),
     externalUrl: orNull(d.externalUrl),
+    coverImageUrl: orNull(d.coverImageUrl),
     provider: orNull(d.provider),
     durationMinutes: d.durationMinutes ?? null,
     isFree: d.isFree,
@@ -320,4 +329,53 @@ export async function moderateKnowledge(
   }
   await afterCommit("moderation revalidate", async () => revalidateKnowledge(item.slug));
   return { ok: true, id, slug: item.slug, status, updatedAt: applied.updatedAt };
+}
+
+/**
+ * Change ou retire l'image de couverture, quel que soit le statut : l'auteur
+ * ou un modérateur peut habiller une ressource déjà publiée sans la renvoyer
+ * en relecture (seule une image téléversée sur la plateforme est acceptée).
+ */
+export async function setKnowledgeCover(
+  actor: { id: string; isStaff: boolean },
+  id: string,
+  coverImageUrl: string | null,
+  opts?: { origin?: AuditOrigin; expectedUpdatedAt?: Date },
+): Promise<KnowledgeResult> {
+  if (coverImageUrl && (coverImageUrl.length > 500 || !isUploadedImageUrl(coverImageUrl))) {
+    return { ok: false, error: COVER_URL_ERROR };
+  }
+  const existing = await db.knowledge.findUnique({
+    where: { id },
+    select: { authorId: true, slug: true, status: true, updatedAt: true, coverImageUrl: true },
+  });
+  if (!existing || (existing.authorId !== actor.id && !actor.isStaff)) return { ok: false, error: "Ressource introuvable." };
+  if (opts?.expectedUpdatedAt && existing.updatedAt.getTime() !== opts.expectedUpdatedAt.getTime()) {
+    return { ok: false, error: "La ressource a changé depuis ta lecture : relis-la avant de la modifier." };
+  }
+
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.knowledge.updateMany({
+      where: { id, updatedAt: existing.updatedAt },
+      data: { coverImageUrl, updatedAt: nextVersion(existing.updatedAt) },
+    });
+    if (result.count === 0) return null;
+    await recordAudit(
+      {
+        actorId: actor.id,
+        action: "UPDATE",
+        entityType: "KNOWLEDGE",
+        entityId: id,
+        before: { coverImageUrl: existing.coverImageUrl },
+        after: { coverImageUrl },
+        metadata: auditMetadata(opts?.origin),
+      },
+      tx,
+    );
+    return tx.knowledge.findUnique({ where: { id }, select: { updatedAt: true } });
+  });
+  if (!updated) return { ok: false, error: "La ressource vient de changer ; relis-la avant de réessayer." };
+
+  await afterCommit("cover", async () => revalidateKnowledge(existing.slug));
+  return { ok: true, id, slug: existing.slug, status: existing.status, updatedAt: updated.updatedAt };
 }

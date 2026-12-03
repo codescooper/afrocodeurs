@@ -2,11 +2,11 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { db } from "@/lib/db";
-import { can } from "@/lib/permissions";
+import { can, hasRank } from "@/lib/permissions";
 import { rateLimit } from "@/lib/rate-limit";
 import { siteUrl } from "@/lib/seo";
 import type { ApiActor, ApiTokenScope } from "@/lib/api-token";
-import { createKnowledge, moderateKnowledge, updateOwnKnowledge } from "@/features/knowledge/service";
+import { createKnowledge, moderateKnowledge, setKnowledgeCover, updateOwnKnowledge } from "@/features/knowledge/service";
 import { globalSearch } from "@/features/search/search";
 
 /**
@@ -73,6 +73,12 @@ const articleFields = {
     .refine((value) => /^https:\/\//i.test(value), "Le lien doit commencer par https://")
     .optional()
     .describe("Lien externe éventuel (https)"),
+  coverImageUrl: z
+    .string()
+    .url()
+    .max(500)
+    .optional()
+    .describe("Image de couverture : URL d'une image déjà téléversée sur afrocodeurs.org (…/uploads/…). Les images hébergées ailleurs sont refusées."),
 };
 
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
@@ -179,7 +185,7 @@ export function createMcpServer(actor: ApiActor): McpServer {
         where: { slug },
         select: {
           id: true, title: true, slug: true, summary: true, content: true, type: true, language: true, level: true,
-          externalUrl: true, status: true, publishedAt: true, updatedAt: true, authorId: true, author: { select: { username: true } },
+          externalUrl: true, coverImageUrl: true, status: true, publishedAt: true, updatedAt: true, authorId: true, author: { select: { username: true } },
         },
       });
       const mine = item?.authorId === actor.userId;
@@ -188,7 +194,7 @@ export function createMcpServer(actor: ApiActor): McpServer {
       return ok({
         id: item.id, title: item.title, slug: item.slug, summary: item.summary, content: item.content,
         type: item.type, language: item.language, level: item.level, externalUrl: item.externalUrl,
-        status: item.status, publishedAt: item.publishedAt, updatedAt: item.updatedAt,
+        coverImageUrl: item.coverImageUrl, status: item.status, publishedAt: item.publishedAt, updatedAt: item.updatedAt,
         author: item.author.username, url: publicUrl(`/knowledge/${item.slug}`),
       });
     },
@@ -332,7 +338,7 @@ export function createMcpServer(actor: ApiActor): McpServer {
     async ({ submit, ...fields }) => {
       const denied = denyReason(actor, "write", { permission: "knowledge:create", verified: true });
       if (denied) return fail(denied);
-      const result = await createKnowledge(actor.userId, { ...fields, externalUrl: fields.externalUrl ?? "", isFree: true }, {
+      const result = await createKnowledge(actor.userId, { ...fields, externalUrl: fields.externalUrl ?? "", coverImageUrl: fields.coverImageUrl ?? "", isFree: true }, {
         submit,
         origin: { via: "mcp", tokenId: actor.tokenId },
         // Un nouvel essai identique (réponse perdue) renvoie la ressource déjà créée.
@@ -364,6 +370,10 @@ export function createMcpServer(actor: ApiActor): McpServer {
           .union([z.literal(""), articleFields.externalUrl.unwrap()])
           .optional()
           .describe("Lien externe (https) ; chaîne vide pour le retirer"),
+        coverImageUrl: z
+          .union([z.literal(""), articleFields.coverImageUrl.unwrap()])
+          .optional()
+          .describe("Image de couverture téléversée sur afrocodeurs.org ; chaîne vide pour la retirer"),
         submit: z.boolean().default(false),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
@@ -374,6 +384,35 @@ export function createMcpServer(actor: ApiActor): McpServer {
       const changes = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
       const result = await updateOwnKnowledge(actor.userId, id, changes, {
         submit,
+        expectedUpdatedAt: new Date(updatedAt),
+        origin: { via: "mcp", tokenId: actor.tokenId },
+      });
+      if (!result.ok) return fail(result.error);
+      return ok({ ...result, url: publicUrl(`/knowledge/${result.slug}`) });
+    },
+  );
+
+  server.registerTool(
+    "set_article_cover",
+    {
+      title: "Changer la couverture d'une ressource",
+      description:
+        "Ajoute, remplace ou retire l'image de couverture d'une de mes ressources, publiée ou non (un modérateur peut le faire sur toute ressource). L'image doit déjà être téléversée sur afrocodeurs.org.",
+      inputSchema: {
+        id: z.string().min(1).max(40).describe("Identifiant de la ressource"),
+        updatedAt: z.iso.datetime().describe("Champ updatedAt de la version lue : refusé si la ressource a changé depuis"),
+        coverImageUrl: z
+          .union([z.literal(""), articleFields.coverImageUrl.unwrap()])
+          .describe("URL de l'image téléversée sur afrocodeurs.org ; chaîne vide pour retirer la couverture"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    async ({ id, updatedAt, coverImageUrl }) => {
+      const denied = denyReason(actor, "write", { verified: true });
+      if (denied) return fail(denied);
+      // Agir sur la ressource d'un autre membre suppose aussi la portée de modération.
+      const isStaff = hasRank(actor.role, "MODERATOR") && actor.scopes.includes("moderate");
+      const result = await setKnowledgeCover({ id: actor.userId, isStaff }, id, coverImageUrl || null, {
         expectedUpdatedAt: new Date(updatedAt),
         origin: { via: "mcp", tokenId: actor.tokenId },
       });

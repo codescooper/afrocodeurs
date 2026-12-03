@@ -9,12 +9,16 @@ export function siteUrl(path = "/"): string {
   return new URL(path, origin).href;
 }
 
-export function publicMetadata(path: string, title: string, description: string): Metadata {
+export function publicMetadata(path: string, title: string, description: string, image?: string | null): Metadata {
   const summary = description.replace(/\s+/g, " ").trim().slice(0, 200);
+  // Une couverture propre au contenu remplace l'image de partage par défaut.
+  const ogImage = image
+    ? { url: image, alt: title }
+    : { url: siteUrl("/opengraph-image"), width: 1200, height: 630, alt: "AfroCodeurs, communauté tech africaine" };
   return {
     title, description: summary, alternates: { canonical: siteUrl(path) },
-    openGraph: { type: "website", locale: "fr_FR", siteName: "AfroCodeurs", url: siteUrl(path), title: `${title} · AfroCodeurs`, description: summary, images: [{ url: siteUrl("/opengraph-image"), width: 1200, height: 630, alt: "AfroCodeurs, communauté tech africaine" }] },
-    twitter: { card: "summary_large_image", title: `${title} · AfroCodeurs`, description: summary, images: [siteUrl("/opengraph-image")] },
+    openGraph: { type: "website", locale: "fr_FR", siteName: "AfroCodeurs", url: siteUrl(path), title: `${title} · AfroCodeurs`, description: summary, images: [ogImage] },
+    twitter: { card: "summary_large_image", title: `${title} · AfroCodeurs`, description: summary, images: [ogImage.url] },
   };
 }
 

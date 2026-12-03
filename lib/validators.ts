@@ -92,6 +92,7 @@ export const knowledgeSchema = z.object({
         .refine((value) => /^https?:\/\//i.test(value), "Le lien doit commencer par http:// ou https://"),
     ])
     .optional(),
+  coverImageUrl: z.union([z.literal(""), z.string().url("Image invalide").max(500)]).optional(),
   provider: z.string().max(120).optional(),
   durationMinutes: z.coerce.number().int().min(1).max(100_000).optional(),
   isFree: z.boolean().default(true),

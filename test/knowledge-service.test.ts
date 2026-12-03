@@ -23,7 +23,9 @@ vi.mock("@/features/audit/log", () => ({ recordAudit: mocks.audit }));
 vi.mock("@/features/notifications/notify", () => ({ notify: mocks.notify }));
 vi.mock("@/features/reputation/award", () => ({ award: mocks.award }));
 
-import { createKnowledge, moderateKnowledge, updateOwnKnowledge } from "@/features/knowledge/service";
+import { createKnowledge, moderateKnowledge, setKnowledgeCover, updateOwnKnowledge } from "@/features/knowledge/service";
+
+const cover = "https://afrocodeurs.org/uploads/2026/12/0f8fad5b-d9cb-469f-a165-70867728950e.webp";
 
 const readAt = new Date("2026-12-02T10:00:00Z");
 const draft = {
@@ -35,6 +37,7 @@ const submitted = { authorId: "author", title: "Mon article", slug: "mon-article
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://afrocodeurs.org");
   mocks.updateMany.mockResolvedValue({ count: 1 });
 });
 
@@ -177,5 +180,47 @@ describe("knowledge service", () => {
     expect(mocks.updateMany.mock.calls[0][0].data.updatedAt.getTime()).toBeGreaterThan(readAt.getTime());
     expect(log).toHaveBeenCalled();
     log.mockRestore();
+  });
+
+  it("stores an uploaded cover and refuses one hosted elsewhere", async () => {
+    mocks.findUnique.mockResolvedValue(null);
+    mocks.create.mockImplementation(({ data }) => Promise.resolve({ id: "k1", updatedAt: readAt, ...data }));
+    const base = { title: "Mon article", content: "Un contenu suffisamment long.", type: "ARTICLE" };
+    const foreign = await createKnowledge("author", { ...base, coverImageUrl: "https://evil.example/x.png" }, { submit: false });
+    expect(foreign.ok).toBe(false);
+    expect(mocks.create).not.toHaveBeenCalled();
+    const good = await createKnowledge("author", { ...base, coverImageUrl: cover }, { submit: false });
+    expect(good.ok).toBe(true);
+    expect(mocks.create.mock.calls[0][0].data.coverImageUrl).toBe(cover);
+  });
+
+  it("lets the author change the cover of a published resource, versioned and audited", async () => {
+    mocks.findUnique
+      .mockResolvedValueOnce({ authorId: "author", slug: "mon-article", status: "PUBLISHED", updatedAt: readAt, coverImageUrl: null })
+      .mockResolvedValueOnce({ updatedAt: new Date() });
+    const result = await setKnowledgeCover({ id: "author", isStaff: false }, "k1", cover, { expectedUpdatedAt: readAt });
+    expect(result).toMatchObject({ ok: true, status: "PUBLISHED" });
+    const call = mocks.updateMany.mock.calls[0][0];
+    expect(call.where).toEqual({ id: "k1", updatedAt: readAt });
+    expect(call.data.coverImageUrl).toBe(cover);
+    expect(call.data.updatedAt.getTime()).toBeGreaterThan(readAt.getTime());
+    expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ after: { coverImageUrl: cover } }), tx);
+  });
+
+  it("refuses cover changes from other members, but allows staff", async () => {
+    const item = { authorId: "author", slug: "mon-article", status: "PUBLISHED", updatedAt: readAt, coverImageUrl: cover };
+    mocks.findUnique.mockResolvedValue(item);
+    expect((await setKnowledgeCover({ id: "intrus", isStaff: false }, "k1", null)).ok).toBe(false);
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+    mocks.findUnique.mockReset();
+    mocks.findUnique.mockResolvedValueOnce(item).mockResolvedValueOnce({ updatedAt: new Date() });
+    expect((await setKnowledgeCover({ id: "mod", isStaff: true }, "k1", null)).ok).toBe(true);
+    expect(mocks.updateMany.mock.calls[0][0].data.coverImageUrl).toBeNull();
+  });
+
+  it("refuses a foreign cover before touching the database", async () => {
+    const result = await setKnowledgeCover({ id: "author", isStaff: false }, "k1", "https://evil.example/x.png");
+    expect(result.ok).toBe(false);
+    expect(mocks.findUnique).not.toHaveBeenCalled();
   });
 });

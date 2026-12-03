@@ -20,6 +20,8 @@ interface EntityCardProps {
   description?: ReactNode;
   /** Ligne basse (impact/difficulté, nombre de membres…). */
   meta?: ReactNode;
+  /** Image de couverture affichée en tête de carte (recadrée par le haut). */
+  image?: string | null;
   className?: string;
 }
 
@@ -33,10 +35,15 @@ export function EntityCard({
   title,
   description,
   meta,
+  image,
   className,
 }: EntityCardProps) {
   const content = (
     <>
+      {image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={image} alt="" loading="lazy" className="-mx-5 -mt-5 mb-1 aspect-[16/9] w-[calc(100%+2.5rem)] max-w-none rounded-t-lg object-cover object-top" />
+      )}
       {(eyebrow || badge || Icon) && (
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -71,7 +78,7 @@ export function EntityCard({
   );
 
   const classes = cn(
-    "flex flex-col gap-2 rounded-lg border border-border bg-background p-5 transition-colors",
+    "flex flex-col gap-2 overflow-hidden rounded-lg border border-border bg-background p-5 transition-colors",
     href && "hover:bg-muted/40",
     className,
   );
