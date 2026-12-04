@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   findFirst: vi.fn(),
   queryRaw: vi.fn(),
+  executeRaw: vi.fn(),
   create: vi.fn(),
   updateMany: vi.fn(),
   audit: vi.fn(),
@@ -15,7 +16,7 @@ const tx = vi.hoisted(() => ({ marker: "transaction-client" }) as Record<string,
 vi.mock("@/lib/db", () => {
   const knowledge = { findUnique: mocks.findUnique, findFirst: mocks.findFirst, create: mocks.create, updateMany: mocks.updateMany };
   Object.assign(tx, { knowledge, $queryRaw: mocks.queryRaw });
-  return { db: { knowledge, $transaction: (fn: (client: unknown) => unknown) => fn(tx) } };
+  return { db: { knowledge, $executeRaw: mocks.executeRaw, $transaction: (fn: (client: unknown) => unknown) => fn(tx) } };
 });
 vi.mock("@/lib/guard", () => ({ invalidMessage: (e: { issues: { message: string }[] }) => e.issues[0]?.message ?? "invalide" }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -23,7 +24,7 @@ vi.mock("@/features/audit/log", () => ({ recordAudit: mocks.audit }));
 vi.mock("@/features/notifications/notify", () => ({ notify: mocks.notify }));
 vi.mock("@/features/reputation/award", () => ({ award: mocks.award }));
 
-import { createKnowledge, moderateKnowledge, setKnowledgeCover, updateOwnKnowledge } from "@/features/knowledge/service";
+import { createKnowledge, moderateKnowledge, recordKnowledgeView, setKnowledgeCover, updateOwnKnowledge } from "@/features/knowledge/service";
 
 const cover = "https://afrocodeurs.org/uploads/2026/12/0f8fad5b-d9cb-469f-a165-70867728950e.webp";
 
@@ -42,6 +43,17 @@ beforeEach(() => {
 });
 
 describe("knowledge service", () => {
+  it("counts a view without touching updatedAt, so the version read by the page stays valid", async () => {
+    await recordKnowledgeView("k1");
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+    const [strings, ...values] = mocks.executeRaw.mock.calls[0];
+    const sql = (strings as string[]).join("?");
+    expect(sql).toContain(`"views" = "views" + 1`);
+    expect(sql).toContain(`'PUBLISHED'`);
+    expect(sql).not.toContain("updatedAt");
+    expect(values).toEqual(["k1"]);
+  });
+
   it("creates a draft and writes the MCP audit entry in the same transaction", async () => {
     mocks.findUnique.mockResolvedValue(null);
     mocks.create.mockImplementation(({ data }) => Promise.resolve({ id: "k1", updatedAt: readAt, ...data }));

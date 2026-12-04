@@ -45,6 +45,16 @@ export function nextVersion(previous: Date): Date {
   return new Date(Math.max(Date.now(), previous.getTime() + 1));
 }
 
+/**
+ * Compte une vue d'une ressource publiée sans changer sa version : `updatedAt`
+ * sert de jeton de concurrence (couverture, édition, modération), et Prisma le
+ * réécrit à chaque `update`. Une simple visite invaliderait sinon la version
+ * que la page vient de lire, et tout enregistrement depuis la page échouerait.
+ */
+export async function recordKnowledgeView(id: string): Promise<void> {
+  await db.$executeRaw`UPDATE "Knowledge" SET "views" = "views" + 1 WHERE "id" = ${id} AND "status" = 'PUBLISHED'`;
+}
+
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
 }
