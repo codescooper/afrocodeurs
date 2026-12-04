@@ -8,7 +8,7 @@ import { createApiTokenAction, type CreateTokenState } from "./token-actions";
 const SCOPE_LABELS: Record<string, string> = {
   read: "Lecture : chercher et lire ressources, Atlas, opportunités, événements, profils, mes notifications",
   write: "Écriture : rédiger et modifier mes ressources (brouillons, soumission)",
-  moderate: "Modération : publier ou refuser les ressources soumises",
+  moderate: "Modération : publier ou refuser les ressources soumises (et, pour les administrateurs, la vue d’ensemble du site)",
 };
 
 const input = "w-full rounded-lg border bg-background p-3 text-foreground";

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   knowledgeFindFirst: vi.fn(),
   notificationFindMany: vi.fn(),
   globalSearch: vi.fn(),
+  getSiteOverview: vi.fn(),
 }));
 
 vi.mock("@/lib/api-token", async (importOriginal) => ({
@@ -25,6 +26,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 vi.mock("@/features/search/search", () => ({ globalSearch: mocks.globalSearch }));
+vi.mock("@/features/admin/overview", () => ({ getSiteOverview: mocks.getSiteOverview }));
 vi.mock("@/features/knowledge/service", () => ({
   createKnowledge: mocks.createKnowledge,
   updateOwnKnowledge: mocks.updateOwnKnowledge,
@@ -262,5 +264,26 @@ describe("MCP endpoint", () => {
     const result = await call("create_article", { title: "Mon premier article", content: "Un contenu suffisamment long." });
     expect(result.isError).toBe(true);
     expect(mocks.createKnowledge).not.toHaveBeenCalled();
+  });
+  it("gives the site overview only to admins with the moderate scope", async () => {
+    mocks.getSiteOverview.mockResolvedValue({
+      generatedAt: "2026-12-03T10:00:00.000Z",
+      members: { total: 3 },
+      resources: { byStatus: {}, published7Days: 0, mostViewed: [{ title: "Guide", views: 9, path: "/knowledge/guide" }] },
+    });
+
+    mocks.authenticate.mockResolvedValue(actor({ role: "MODERATOR", scopes: ["read", "write", "moderate"] }));
+    expect((await call("site_overview", {})).isError).toBe(true);
+    mocks.authenticate.mockResolvedValue(actor({ role: "ADMIN", scopes: ["read", "write"] }));
+    expect((await call("site_overview", {})).isError).toBe(true);
+    expect(mocks.getSiteOverview).not.toHaveBeenCalled();
+
+    mocks.authenticate.mockResolvedValue(actor({ role: "ADMIN", scopes: ["read", "moderate"] }));
+    const result = await call("site_overview", {});
+    expect(result.isError).toBeFalsy();
+    const data = JSON.parse(result.content[0]!.text);
+    expect(data.members.total).toBe(3);
+    expect(data.resources.mostViewed[0]).toEqual({ title: "Guide", views: 9, url: expect.stringMatching(/\/knowledge\/guide$/) });
+    expect(mocks.rateLimit).not.toHaveBeenCalledWith(expect.stringMatching(/^mcp-write:/), expect.anything(), expect.anything());
   });
 });
