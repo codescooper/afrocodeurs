@@ -24,6 +24,7 @@ import { SaveButton } from "@/features/bookmarks/save-button";
 import { isBookmarked } from "@/features/bookmarks/queries";
 import { ContentActions } from "@/features/content-management/content-actions";
 import { CoverEditor } from "@/features/knowledge/cover-field";
+import { recordKnowledgeView } from "@/features/knowledge/service";
 import { promoteContentToFeedbackAction } from "@/features/product-feedback/actions";
 
 /** Page détail d'une ressource (Sprint 4) : rendu Markdown + modération. */
@@ -53,12 +54,7 @@ export default async function KnowledgeDetailPage({
   // Une ressource non publiée n'est visible que par son auteur ou le staff.
   if (item.status !== "PUBLISHED" && !isAuthor && !isStaff) notFound();
 
-  if (item.status === "PUBLISHED") {
-    await db.knowledge.update({
-      where: { id: item.id },
-      data: { views: { increment: 1 } },
-    });
-  }
+  if (item.status === "PUBLISHED") await recordKnowledgeView(item.id);
 
   const canModerate =
     item.status === "SUBMITTED" && can(session?.user?.role, "content:validate");
