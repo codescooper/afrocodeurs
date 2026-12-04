@@ -1,7 +1,17 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-12-03**
+**Dernière MAJ : 2026-12-04**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
+
+## Vue d'ensemble admin et correctif des vues - 4 decembre 2026
+
+- Production = `main` `9f7ebab` (#119, #120), image `afrocodeurs-web:main-9f7ebab` (`/opt/afrocodeurs/main-9f7ebab-20261204T045441Z`). Seul `afro-web` recree, aucune migration.
+- #120 : outil MCP `site_overview` (role ADMIN + portee `moderate`, lecture seule, sans e-mail ni contenu d'audit) : membres, ressources, files de moderation avec anciennete, activite 7 j, agenda, newsletter, jetons actifs. Il faut un jeton cree avec la case « Moderation ».
+- #119 : compter une vue ne change plus `updatedAt` (les verifications de version echouaient a tort). Verifie en production : une visite du guide fait passer `views` de 38 a 39, `updatedAt` inchange.
+- Guide MCP publie (codescooper, avec couverture) : `/knowledge/branche-ton-assistant-ia-sur-afrocodeurs-avec-mcp`.
+- Sauvegarde avant bascule : `/opt/afrocodeurs/backups/main-9f7ebab-20261204T045441Z` (dump verifie 533 entrees + SHA256, `compose.json`).
+- Recette : `/api/health` ok, conteneur healthy sans redemarrage, journaux sans erreur, pages publiques et guide en 200, `/admin` -> connexion, `/api/mcp` 401 sans jeton. Non verifie : appel authentifie de `site_overview`.
+- Retour arriere : verifier que l'image en production est toujours `main-9f7ebab`, puis restaurer `compose.json` de la sauvegarde (image `main-32b7d5d`) et recreer `afro-web` seul.
 
 ## Couverture des ressources - 3 decembre 2026
 
@@ -288,7 +298,7 @@
 
 ## ⏭️ Prochaine action
 
-**Publier l'article guide `docs/articles/guide-mcp-afrocodeurs.md` via le MCP (compte codescooper, depuis une session ou le serveur `afrocodeurs` est configure), puis lui ajouter l'affiche en couverture depuis sa page.**
+**Reparer la sauvegarde automatique de la base AfroCodeurs (timer en echec depuis le 29/11, envoi SSH vers KVM1) et verifier une restauration.**
 
 ## ⚠️ Risques
 
