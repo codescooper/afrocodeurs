@@ -1,14 +1,17 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-12-03**
+**Dernière MAJ : 2026-12-04**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
 
-## Guide MCP publie et correctif des vues - 3 decembre 2026
+## Vue d'ensemble admin et correctif des vues - 4 decembre 2026
 
-- Guide publie via le MCP (compte codescooper) : https://afrocodeurs.org/knowledge/branche-ton-assistant-ia-sur-afrocodeurs-avec-mcp (id `cmx7wpexn000201pb0fhat444`, GUIDE, PUBLISHED). Affiche en couverture : `/uploads/2026/12/87cc9562-f89f-4283-84f0-6ae63fa2e9ee.webp`, posee avec `set_article_cover`.
-- Bug trouve : chaque visite d'une ressource publiee incrementait `views` via `db.knowledge.update`, ce qui reecrit `updatedAt` (`@updatedAt`). La page lisait la ressource avant ce compteur, donc « Enregistrer la couverture » (et toute ecriture conditionnee a `updatedAt`, y compris via MCP si quelqu'un visite la page entre la lecture et l'ecriture) echouait avec « La ressource a change depuis ta lecture ».
-- Correctif (branche `fix/knowledge-view-version`) : `recordKnowledgeView()` dans `features/knowledge/service.ts` incremente `views` en SQL sans toucher `updatedAt` ; test de non-regression dans `test/knowledge-service.test.ts`. Pas encore en production.
-- Les compteurs de vues d'Atlas, Explorer, forum et projets reecrivent aussi `updatedAt` ; sans controle de concurrence la-bas, mais leur date de mise a jour (sitemap, tris) suit les visites.
+- Production = `main` `9f7ebab` (#119, #120), image `afrocodeurs-web:main-9f7ebab` (`/opt/afrocodeurs/main-9f7ebab-20261204T045441Z`). Seul `afro-web` recree, aucune migration.
+- #120 : outil MCP `site_overview` (role ADMIN + portee `moderate`, lecture seule, sans e-mail ni contenu d'audit) : membres, ressources, files de moderation avec anciennete, activite 7 j, agenda, newsletter, jetons actifs. Il faut un jeton cree avec la case « Moderation ».
+- #119 : compter une vue ne change plus `updatedAt` (les verifications de version echouaient a tort). Verifie en production : une visite du guide fait passer `views` de 38 a 39, `updatedAt` inchange.
+- Guide MCP publie (codescooper, avec couverture) : `/knowledge/branche-ton-assistant-ia-sur-afrocodeurs-avec-mcp`.
+- Sauvegarde avant bascule : `/opt/afrocodeurs/backups/main-9f7ebab-20261204T045441Z` (dump verifie 533 entrees + SHA256, `compose.json`).
+- Recette : `/api/health` ok, conteneur healthy sans redemarrage, journaux sans erreur, pages publiques et guide en 200, `/admin` -> connexion, `/api/mcp` 401 sans jeton. Non verifie : appel authentifie de `site_overview`.
+- Retour arriere : verifier que l'image en production est toujours `main-9f7ebab`, puis restaurer `compose.json` de la sauvegarde (image `main-32b7d5d`) et recreer `afro-web` seul.
 
 ## Couverture des ressources - 3 decembre 2026
 
@@ -16,7 +19,7 @@
 - Fonction : image de couverture facultative des ressources (`Knowledge.coverImageUrl`), limitee aux images televersees sur la plateforme (`lib/cover.ts`). Formulaire de creation, gestion sur la page de la ressource (auteur ou moderateur, meme publiee), vignette des listes, image de partage, outils MCP (`coverImageUrl`, `set_article_cover`).
 - Sauvegarde avant bascule : `/opt/afrocodeurs/backups/main-32b7d5d-20261203T183506Z` (dump verifie 533 entrees + SHA256, `compose.json`). Migration appliquee : `20261203160000_knowledge_cover` (additive).
 - Recette : `/api/health` ok, conteneur healthy sans redemarrage, journaux sans erreur, `/knowledge` et une page ressource en 200, `/api/mcp` 401 sans jeton.
-- Affiche du guide MCP (posee en couverture le 03/12, voir section au-dessus) conservee hors depot : `couverture-guide-mcp.webp` dans le dossier de notes de session (format vertical 941x1672 ; une version paysage 1200x630 rendrait mieux les apercus de partage).
+- Affiche du guide MCP conservee hors depot : `couverture-guide-mcp.webp` dans le dossier de notes de session (format vertical 941x1672 ; une version paysage 1200x630 rendrait mieux les apercus de partage).
 - Retour arriere : verifier que l'image en production est toujours `main-32b7d5d`, puis restaurer `compose.json` de la sauvegarde (image `main-e44aac9`) et recreer `afro-web` seul.
 
 ## Deploiement du serveur MCP - 3 decembre 2026
@@ -295,7 +298,7 @@
 
 ## ⏭️ Prochaine action
 
-**Fusionner et deployer `fix/knowledge-view-version` (compteur de vues des ressources sans changer `updatedAt`), puis verifier qu'« Enregistrer la couverture » fonctionne depuis la page d'une ressource publiee.**
+**Reparer la sauvegarde automatique de la base AfroCodeurs (timer en echec depuis le 29/11, envoi SSH vers KVM1) et verifier une restauration.**
 
 ## ⚠️ Risques
 
