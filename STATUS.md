@@ -3,6 +3,13 @@
 **Dernière MAJ : 2026-12-04**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
 
+## Sauvegarde automatique - 4 decembre 2026
+
+- Cause de l'echec depuis le 29/11 : KVM1 (`191.215.35.50:22222`) injoignable (SSH et ping, depuis KVM4 et depuis le poste). `/opt/awema-ops/backup.py` (commun a tous les projets Awema) s'arretait a l'etape KVM1 : bases exportees mais non chiffrees, uploads/config/MatosPro production plus sauvegardes depuis le 28/11.
+- Correctif applique sur KVM4 (copie : `backup.py.before-kvm1-tolerance-20261204T051858Z`) : si KVM1 ne repond pas, le script continue, chiffre et verifie l'archive et la garde sur KVM4 (`last-local-backup.json`, statut `local_only`), puis termine en echec pour que la panne reste visible. Archives locales non soumises a la rotation (elle ne supprime que les copies confirmees sur KVM1).
+- Verifie : execution manuelle `20261204T051917Z` (archive chiffree 82 Mo) ; restauration de la base AfroCodeurs dans un conteneur jetable identique a la production (266 membres, 24 ressources, 39 migrations) ; 45/45 images televersees presentes dans l'archive.
+- Limite : la sauvegarde reste sur le meme disque que la production tant que KVM1 est en panne. Chiffrement `age` signale non post-quantique (session dediee cote Awema).
+
 ## Vue d'ensemble admin et correctif des vues - 4 decembre 2026
 
 - Production = `main` `9f7ebab` (#119, #120), image `afrocodeurs-web:main-9f7ebab` (`/opt/afrocodeurs/main-9f7ebab-20261204T045441Z`). Seul `afro-web` recree, aucune migration.
@@ -298,7 +305,7 @@
 
 ## ⏭️ Prochaine action
 
-**Reparer la sauvegarde automatique de la base AfroCodeurs (timer en echec depuis le 29/11, envoi SSH vers KVM1) et verifier une restauration.**
+**Retablir une copie hors serveur des sauvegardes : relancer KVM1 depuis le panneau de l'hebergeur (ou choisir une autre destination), puis verifier qu'une execution de `awema-backup.service` se termine en `success`.**
 
 ## ⚠️ Risques
 
