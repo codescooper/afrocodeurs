@@ -1,7 +1,15 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-12-04**
+**Dernière MAJ : 2026-12-05**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
+
+## Menu mobile - 5 decembre 2026
+
+- Retour produit en attente depuis 43 jours : « Corrige completement le menu mobile AfroCodeurs ».
+- Constat a 375 px : l'espace connecte (`/dashboard`) n'avait aucune navigation mobile (sidebar et bouton masques sous `md`). Cote public, le menu deroulant fonctionnait, mais sans lien actif ni lien Connexion, et avec des zones tactiles de 40 px.
+- Correctif (branche `fix/mobile-menu`) : le menu complet devient un panneau en bas d'ecran (Radix Dialog). Il garde le focus, se ferme avec Echap, le bouton Fermer ou un lien suivi, verrouille le defilement, et sa liste defile en interne. Il signale le lien actif (`aria-current`), propose Connexion/Rejoindre aux visiteurs et l'espace membre (avec les notifications non lues et le lien Administration pour l'equipe) aux connectes. La barre basse apparait aussi dans l'espace connecte et tient compte de la zone de securite des iPhone. La navigation du dashboard est partagee (`DASHBOARD_NAV` dans `lib/navigation.ts`).
+- Verifie : 5 tests (`test/mobile-nav.test.ts`), suite complete, lint et build ; test reel a 375 x 812 en local (page publique, visiteur). Pas encore verifie : l'espace connecte sur mobile reel apres deploiement.
+- Apres fusion et deploiement : marquer le retour produit comme traite.
 
 ## Sauvegarde automatique - 4 decembre 2026
 

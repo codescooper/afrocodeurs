@@ -2,53 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LayoutDashboard,
-  FileText,
-  Users,
-  Bell,
-  Bookmark,
-  User,
-  Settings,
-  Shield,
-  MessagesSquare,
-  Megaphone,
-  History,
-  Bot,
-  type LucideIcon,
-} from "lucide-react";
-
 import { cn } from "@/lib/utils";
+import { ADMIN_NAV_ITEM, DASHBOARD_NAV, isActivePath } from "@/lib/navigation";
 import { useSidebarContext } from "./sidebar-context";
-
-type NavEntry = { label: string; href: string; icon: LucideIcon };
-
-const NAV_SECTIONS: { label: string; items: NavEntry[] }[] = [
-  {
-    label: "Général",
-    items: [
-      { label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard },
-      { label: "Mes contributions", href: "/dashboard/contributions", icon: FileText },
-      { label: "Mes réalisations", href: "/dashboard/constellation", icon: Users },
-      { label: "Mes solutions Atlas", href: "/dashboard/atlas", icon: FileText },
-      { label: "Historique", href: "/dashboard/activity", icon: History },
-      { label: "Mes communautés", href: "/dashboard/communities", icon: Users },
-      { label: "Mon mentorat", href: "/dashboard/mentorship", icon: Users },
-      { label: "Messagerie", href: "/messages", icon: MessagesSquare },
-      { label: "Nouveautés", href: "/updates", icon: Megaphone },
-      { label: "Mes favoris", href: "/dashboard/saved", icon: Bookmark },
-      { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
-    ],
-  },
-  {
-    label: "Compte",
-    items: [
-      { label: "Profil", href: "/dashboard/profile", icon: User },
-      { label: "Mon assistant IA", href: "/dashboard/assistant-ia", icon: Bot },
-      { label: "Paramètres", href: "/dashboard/settings", icon: Settings },
-    ],
-  },
-];
 
 /** Sidebar du dashboard, repliable (desktop). Le lien Admin n'apparaît que pour les admins. */
 export function DashboardSidebar({
@@ -63,13 +19,10 @@ export function DashboardSidebar({
 
   const sections = isAdmin
     ? [
-        ...NAV_SECTIONS,
-        {
-          label: "Modération",
-          items: [{ label: "Administration", href: "/admin", icon: Shield }],
-        },
+        ...DASHBOARD_NAV,
+        { label: "Modération", items: [ADMIN_NAV_ITEM] },
       ]
-    : NAV_SECTIONS;
+    : DASHBOARD_NAV;
 
   return (
     <aside
@@ -85,15 +38,13 @@ export function DashboardSidebar({
               {section.label}
             </h2>
             {section.items.map((item) => {
-              const active =
-                item.href === "/dashboard"
-                  ? pathname === "/dashboard"
-                  : pathname.startsWith(item.href);
+              const active = isActivePath(pathname, item.href);
               const Icon = item.icon;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                     active

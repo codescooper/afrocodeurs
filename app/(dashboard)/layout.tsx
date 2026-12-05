@@ -5,6 +5,7 @@ import { hasRank } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { DashboardHeader } from "@/components/layout/dashboard-header";
 import { DashboardSidebar } from "@/components/layout/dashboard-sidebar";
+import { MobileNav } from "@/components/layout/mobile-nav";
 import { SidebarProvider } from "@/components/layout/sidebar-context";
 import { PRIVATE_ROBOTS } from "@/lib/seo";
 
@@ -30,10 +31,16 @@ export default async function DashboardLayout({
         <DashboardHeader />
         <div className="flex w-full flex-1">
           <DashboardSidebar isAdmin={isStaff} unreadCount={unreadCount} />
-          <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+          {/* pb-24 : laisse la place à la barre mobile basse */}
+          <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-8 pb-24 md:pb-8">
             {children}
           </main>
         </div>
+        <MobileNav
+          user={{ username: session.user.username }}
+          isStaff={isStaff}
+          unreadCount={unreadCount}
+        />
       </div>
     </SidebarProvider>
   );
