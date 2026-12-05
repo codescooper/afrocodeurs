@@ -4,6 +4,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { hasRank } from "@/lib/permissions";
 import { PRIVATE_ROBOTS } from "@/lib/seo";
+import { MobileNav } from "@/components/layout/mobile-nav";
 
 export const metadata = { robots: PRIVATE_ROBOTS };
 
@@ -29,9 +30,10 @@ export default async function AdminLayout({
           </Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
         {children}
       </main>
+      <MobileNav user={{ username: session.user.username }} isStaff />
     </div>
   );
 }
