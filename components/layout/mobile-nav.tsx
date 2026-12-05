@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -30,13 +31,26 @@ export type MobileNavProps = {
 export function mobileMenuSections(pathname: string, { user, isStaff }: MobileNavProps): Section[] {
   const site: Section = { label: "Rubriques", items: MAIN_NAV };
   if (!user) return [site];
+  // Messagerie et Nouveautés figurent déjà dans les rubriques : pas de doublon.
+  const siteHrefs = new Set(MAIN_NAV.map((item) => item.href));
   const account: Section[] = DASHBOARD_NAV.map((section) => ({
     label: section.label === "Général" ? "Mon espace" : section.label,
-    items: section.items,
+    items: section.items.filter((item) => !siteHrefs.has(item.href)),
   }));
   if (isStaff) account.push({ label: "Modération", items: [ADMIN_NAV_ITEM] });
   const inAccount = pathname.startsWith("/dashboard") || pathname.startsWith("/admin");
   return inAccount ? [...account, site] : [site, ...account];
+}
+
+async function fetchUnreadCount(): Promise<number | null> {
+  try {
+    const res = await fetch("/api/notifications", { cache: "no-store" });
+    if (!res.ok) return null;
+    const data: { unreadCount?: number } = await res.json();
+    return typeof data.unreadCount === "number" ? data.unreadCount : null;
+  } catch {
+    return null; // Hors ligne : on garde la dernière valeur connue.
+  }
 }
 
 /**
@@ -45,8 +59,43 @@ export function mobileMenuSections(pathname: string, { user, isStaff }: MobileNa
  * garde le focus, se ferme avec Échap, le bouton Fermer, un tap à côté ou en
  * suivant un lien, et rend le focus au bouton « Menu ».
  */
-export function MobileNav({ user = null, isStaff = false, unreadCount = 0 }: MobileNavProps) {
+export function MobileNav({ user = null, isStaff = false, unreadCount: initialUnread = 0 }: MobileNavProps) {
   const pathname = usePathname() ?? "/";
+  const [open, setOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(initialUnread);
+  const signedIn = Boolean(user);
+
+  // Nombre de notifications non lues : au chargement puis à chaque ouverture du menu.
+  useEffect(() => {
+    if (!signedIn) return;
+    let alive = true;
+    void fetchUnreadCount().then((count) => {
+      if (alive && count !== null) setUnreadCount(count);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [signedIn]);
+
+  // Le menu est masqué à partir de md : on le ferme pour libérer le défilement (rotation d'écran).
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const close = () => {
+      if (desktop.matches) setOpen(false);
+    };
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
+
+  function onOpenChange(next: boolean) {
+    setOpen(next);
+    if (next && signedIn) {
+      void fetchUnreadCount().then((count) => {
+        if (count !== null) setUnreadCount(count);
+      });
+    }
+  }
   const sections = mobileMenuSections(pathname, { user, isStaff });
   const barHasActive = MOBILE_NAV.some((item) => isActivePath(pathname, item.href));
 
@@ -74,7 +123,7 @@ export function MobileNav({ user = null, isStaff = false, unreadCount = 0 }: Mob
         );
       })}
 
-      <DialogPrimitive.Root>
+      <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
         <DialogPrimitive.Trigger
           className={cn(
             "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",

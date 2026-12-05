@@ -15,7 +15,8 @@ export default async function PublicLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
+  // Base indisponible : la navigation s'affiche comme pour un visiteur plutôt que d'échouer.
+  const session = await auth().catch(() => null);
   const user = session?.user ?? null;
 
   return (
@@ -23,8 +24,8 @@ export default async function PublicLayout({
       <SiteSidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <SiteHeader />
-        {/* pb-20 : laisse la place à la barre mobile basse */}
-        <main className="flex-1 pb-20 md:pb-0">{children}</main>
+        {/* marge basse = barre mobile + zone de sécurité iPhone ; laisse la place à la barre mobile basse */}
+        <main className="flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
         <SiteFooter />
       </div>
       <MobileNav

@@ -31,8 +31,8 @@ export default async function DashboardLayout({
         <DashboardHeader />
         <div className="flex w-full flex-1">
           <DashboardSidebar isAdmin={isStaff} unreadCount={unreadCount} />
-          {/* pb-24 : laisse la place à la barre mobile basse */}
-          <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-8 pb-24 md:pb-8">
+          {/* marge basse = barre mobile + zone de sécurité iPhone ; laisse la place à la barre mobile basse */}
+          <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
             {children}
           </main>
         </div>

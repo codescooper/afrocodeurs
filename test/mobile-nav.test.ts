@@ -11,6 +11,7 @@ import { isActivePath } from "../lib/navigation";
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   pathname = "/forum";
 });
 
@@ -39,6 +40,13 @@ describe("mobileMenuSections", () => {
       "Rubriques",
     ]);
   });
+
+  it("never lists the same destination twice", () => {
+    const hrefs = mobileMenuSections("/messages", { user: { username: "ama" }, isStaff: true }).flatMap((s) =>
+      s.items.map((i) => i.href),
+    );
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+  });
 });
 
 describe("MobileNav", () => {
@@ -64,6 +72,7 @@ describe("MobileNav", () => {
   });
 
   it("closes the menu when a link is followed and lists the member space with unread notifications", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false })));
     render(createElement(MobileNav, { user: { username: "ama" }, isStaff: true, unreadCount: 3 }));
     fireEvent.click(screen.getByRole("button", { name: /Menu/ }));
 
