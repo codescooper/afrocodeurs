@@ -8,8 +8,9 @@
 - Retour produit en attente depuis 43 jours : « Corrige completement le menu mobile AfroCodeurs ».
 - Constat a 375 px : l'espace connecte (`/dashboard`) n'avait aucune navigation mobile (sidebar et bouton masques sous `md`). Cote public, le menu deroulant fonctionnait, mais sans lien actif ni lien Connexion, et avec des zones tactiles de 40 px.
 - Correctif (branche `fix/mobile-menu`) : le menu complet devient un panneau en bas d'ecran (Radix Dialog). Il garde le focus, se ferme avec Echap, le bouton Fermer ou un lien suivi, verrouille le defilement, et sa liste defile en interne. Il signale le lien actif (`aria-current`), propose Connexion/Rejoindre aux visiteurs et l'espace membre (avec les notifications non lues et le lien Administration pour l'equipe) aux connectes. La barre basse apparait aussi dans l'espace connecte et tient compte de la zone de securite des iPhone. La navigation du dashboard est partagee (`DASHBOARD_NAV` dans `lib/navigation.ts`).
-- Verifie : 5 tests (`test/mobile-nav.test.ts`), suite complete, lint et build ; test reel a 375 x 812 en local (page publique, visiteur). Pas encore verifie : l'espace connecte sur mobile reel apres deploiement.
-- Apres fusion et deploiement : marquer le retour produit comme traite.
+- Verifie : 6 tests (`test/mobile-nav.test.ts`), suite complete, lint et build ; test reel a 375 x 812 en local (page publique, visiteur). Pas encore verifie : l'espace connecte sur mobile reel apres deploiement.
+- Fusionne (#122, main `3aebf91`) et deploye le 05/12 : image `afrocodeurs-web:main-3aebf91`, sauvegarde `/opt/afrocodeurs/backups/main-3aebf91-20261205T074835Z` (dump verifie), retour arriere possible vers `main-9f7ebab`. Conteneur sain, pages publiques en 200.
+- Verifie en production a 375 px (visiteur, `/forum`) : panneau pleine largeur, lien actif, Connexion/Rejoindre, zones tactiles >= 44 px, defilement verrouille, Echap rend le focus. Reste a verifier : l'espace connecte sur un vrai telephone, puis marquer le retour produit comme traite.
 
 ## Sauvegarde automatique - 4 decembre 2026
 
