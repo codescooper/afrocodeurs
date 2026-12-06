@@ -1,7 +1,14 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-12-05**
+**Dernière MAJ : 2026-12-06**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
+
+## Copie hors serveur sur Cloudflare R2 - 6 decembre 2026
+
+- KVM1 est definitivement abandonne (plus d'acces depuis le 29/11). Nouvelle destination hors serveur : bucket Cloudflare R2 `awema-sauvegardes`, prefixe `awema/daily/`, suppression automatique apres 90 jours (offre gratuite, ~7 Go).
+- Sur KVM4 : `backup.py` n'appelle plus KVM1. Il envoie l'archive chiffree et son `.sha256` sur R2, puis verifie la taille et l'empreinte distantes. Il refuse l'envoi si la cle hors ligne du proprietaire n'est pas destinataire du chiffrement. La rotation locale accepte les recus `R2`. Client S3 sans dependance : `/opt/awema-ops/awema_s3.py`. Cles R2 : `/opt/awema-ops/keys/awema-r2.env` (root, 600), saisies par le proprietaire via `/opt/awema-ops/r2-setup.sh`. Jeton R2 limite a ce bucket (Object Read & Write). Copies : `*.before-r2-20261204T060723Z`.
+- Verifie le 06/12 : execution `20261206T051631Z` en `success`, `offsite: R2`. Archive telechargee depuis R2, empreinte conforme, dechiffree avec la cle serveur, sommes internes OK. Base AfroCodeurs restauree dans un conteneur jetable identique a la production : 268 membres (= production), 24 ressources, 39 migrations.
+- Reste : les archives `local_only` du 29/11 au 05/12 ne sont pas soumises a la rotation (environ 80 Mo chacune), a nettoyer plus tard. La restauration totale sans KVM4 repose sur la cle hors ligne du proprietaire, a conserver en lieu sur.
 
 ## Menu mobile - 5 decembre 2026
 
@@ -314,7 +321,7 @@
 
 ## ⏭️ Prochaine action
 
-**Retablir une copie hors serveur des sauvegardes : relancer KVM1 depuis le panneau de l'hebergeur (ou choisir une autre destination), puis verifier qu'une execution de `awema-backup.service` se termine en `success`.**
+**Choisir avec le proprietaire les actions du bilan du 5/12 : relance du forum et de l'agenda, et parcours de verification d'e-mail (70 membres sur 268 non verifies), sans envoi d'e-mail sans son accord.**
 
 ## ⚠️ Risques
 
