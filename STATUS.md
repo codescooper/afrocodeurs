@@ -1,7 +1,33 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-12-06**
+**Dernière MAJ : 2026-12-07**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
+
+## Passation vers un nouveau poste - 7 decembre 2026
+
+**Objectif.** AfroCodeurs (`https://afrocodeurs.org`) est la plateforme communautaire des developpeurs africains et afrodescendants : forum, ressources (knowledge), Atlas des solutions, Constellation (realisations), mentorat, messagerie, agenda, opportunites, et un serveur MCP pour brancher un assistant IA.
+
+**Etat reel au 07/12.**
+- `main` = `c725445` sur GitHub (`codescooper/afrocodeurs`). Production = image `afrocodeurs-web:main-3aebf91` (le code applicatif de `main` ; les commits suivants ne touchent que STATUS.md). Aucune PR ouverte de cette session.
+- Livre recemment : menu mobile complet (#122), outil MCP `site_overview` et correctif des vues (#119/#120), couverture des ressources, guide MCP publie.
+- Sauvegardes : tous les jours a 03:30 UTC (`awema-backup.timer`), archive chiffree `age` post-quantique gardee sur KVM4 et copiee sur Cloudflare R2 (`awema-sauvegardes/awema/daily/`, 90 jours). Restauration verifiee le 06/12.
+- Cle de dechiffrement hors serveur (pour relire R2 si KVM4 disparait) : rangee par le proprietaire dans **Bitwarden** (note securisee « Cle hors ligne sauvegardes Awema (age) ») ; fichier d'origine `Documents\cles-barafor\barafor-offline.agekey` sur l'ancien PC, a copier aussi sur cle USB. Jamais dans Git ni sur le serveur.
+
+**Lancer en local sur un nouveau PC.**
+1. Prerequis : Git, Node.js 22 (`.nvmrc`), PostgreSQL 17 (ou Docker Desktop), `gh` connecte au compte GitHub.
+2. `git clone https://github.com/codescooper/afrocodeurs.git afrocodeurs` puis `cd afrocodeurs` et `npm install`.
+3. Copier `.env.example` en `.env`. Minimum : `DATABASE_URL`, `AUTH_SECRET` (`openssl rand -base64 32`), `NEXTAUTH_URL=http://localhost:3000`. Le reste est optionnel en local (OAuth, VAPID, Meilisearch, S3, Turnstile, Resend, Sentry, Discord, `CRON_SECRET`) : sans valeur, la fonction est desactivee ou journalisee en console. Ne jamais reprendre les valeurs de production.
+4. `npx prisma migrate deploy` puis `node seed.mjs` (comptes de demo).
+5. `.\run.ps1 start` (http://localhost:3000). Controles avant PR : `npm run lint`, `npm test`, `npm run build`. `.\run.ps1 help` liste les commandes.
+6. Acces production : alias SSH `kvm4` (cle SSH personnelle a recreer ou copier sur le nouveau PC, hors Git). Deploiement : sauvegarde `/opt/afrocodeurs/backups/main-<sha>-<horodatage>` (compose + pg_dump verifie), clone dans `/opt/afrocodeurs/main-<sha>-<horodatage>`, `docker build --target runner` (avec la cle VAPID publique), changement du tag d'image dans `/opt/awema-migration/production-ready/compose.json`, `docker compose -p awema-production up -d --no-deps afro-web`, puis controles HTTP. Toujours avec le feu vert du proprietaire.
+
+**Hors Git, a copier a la main depuis l'ancien PC** (dossier `Documents\ChatGPT\Afrocodeurs\`) : `premier-agent-ia\` (kit « premier agent IA », 1,7 Mo) et son `premier-agent-ia.zip`, `publication-kit\` et `publication-kit-afrocodeurs.zip`, `vps-download-service\` et `vps-download-service.tar.gz`, `premier-agent-site.tar.gz`. Plus `Documents\cles-barafor\` (cle hors ligne).
+
+**Decisions en attente du proprietaire.**
+- Actions du bilan du 5/12 : relance du forum (question de la semaine), premier evenement de l'agenda, bandeau « Confirme ton e-mail » (70 membres sur 268 non verifies), sans envoi d'e-mail sans accord.
+- Nettoyage des archives `local_only` du 29/11 au 05/12 sur KVM4 (~80 Mo chacune).
+- Tester `site_overview` avec un nouveau jeton « Moderation » et revoquer l'ancien jeton MCP.
+- Points de lancement public toujours ouverts (domaine Resend, mentions legales) : voir « En cours / A faire ».
 
 ## Copie hors serveur sur Cloudflare R2 - 6 decembre 2026
 
@@ -335,4 +361,4 @@
 
 ## 🧱 Stack & structure
 
-Next.js 16.2.7 (App Router) + React 19, Auth.js v5, Prisma 7/PostgreSQL, Vitest, Railway et GitHub Actions. Architecture modulaire `features/<domaine>/`, Server Actions protégées par les gardes centralisées de `lib/guard.ts`.
+Next.js 16.2.7 (App Router) + React 19, Auth.js v5, Prisma 7/PostgreSQL, Vitest, Docker sur le VPS KVM4 (Traefik/Coolify) et GitHub Actions ; sauvegardes chiffrees copiees sur Cloudflare R2. Architecture modulaire `features/<domaine>/`, Server Actions protégées par les gardes centralisées de `lib/guard.ts`.
