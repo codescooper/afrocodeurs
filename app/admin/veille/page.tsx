@@ -1,39 +1,48 @@
+import Link from "next/link";
+
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
 import { toggleWatchSourceAction } from "@/features/watch/actions";
 import { WatchReviewForm, WatchSourceForm } from "@/features/watch/forms";
-import { WATCH_DIGEST_LIMIT, WATCH_MAX_AGE_DAYS, watchEnabled } from "@/features/watch/service";
+import { WATCH_DIGEST_LIMIT, WATCH_MAX_ACTIVE_SOURCES, WATCH_MAX_AGE_DAYS, watchEnabled } from "@/features/watch/service";
 
 export const metadata = { title: "Veille IA & dev" };
 
-/** Début de la fenêtre du prochain digest (même fenêtre de 7 jours que l'envoi). */
-function digestWindowStart() {
-  return new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+const PAGE_SIZE = 50;
+
+/** Plus ancienne date de publication encore diffusable. */
+function freshnessStart() {
+  return new Date(Date.now() - WATCH_MAX_AGE_DAYS * 24 * 60 * 60 * 1000);
 }
 
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
 /** Veille : sources choisies par l'équipe et file d'articles à valider avant le digest. */
-export default async function WatchAdminPage() {
+export default async function WatchAdminPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const session = await auth();
   const isAdmin = can(session?.user?.role, "content:manage");
-  const weekAgo = digestWindowStart();
+  const requested = Number.parseInt((await searchParams).page ?? "1", 10);
+  const page = Number.isFinite(requested) && requested > 0 ? requested : 1;
+  // Les articles trop anciens ne peuvent plus être approuvés : la file ne montre que les récents.
+  const pendingWhere = { status: "PENDING" as const, publishedAt: { gte: freshnessStart() } };
 
-  const [sources, pending, approved] = await Promise.all([
+  const [sources, pendingCount, pending, approved] = await Promise.all([
     db.watchSource.findMany({
       orderBy: { name: "asc" },
       include: { _count: { select: { items: { where: { status: "PENDING" } } } } },
     }),
+    db.watchItem.count({ where: pendingWhere }),
     db.watchItem.findMany({
-      where: { status: "PENDING" },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-      take: 50,
+      where: pendingWhere,
+      orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
       include: { source: { select: { name: true } } },
     }),
     db.watchItem.findMany({
-      where: { status: "APPROVED", reviewedAt: { gte: weekAgo } },
+      where: { status: "APPROVED", digestedAt: null, publishedAt: { gte: freshnessStart() } },
       orderBy: { reviewedAt: "desc" },
       include: { source: { select: { name: true } } },
     }),
@@ -60,10 +69,13 @@ export default async function WatchAdminPage() {
       <section aria-labelledby="watch-approved" className="flex flex-col gap-3">
         <h2 id="watch-approved" className="text-lg font-semibold">
           Prévu pour le prochain digest ({approved.length}
-          {approved.length > WATCH_DIGEST_LIMIT ? `, seules les ${WATCH_DIGEST_LIMIT} plus récentes partiront` : ""})
+          {approved.length > WATCH_DIGEST_LIMIT
+            ? `, les ${WATCH_DIGEST_LIMIT} plus récemment approuvées partiront, les autres au digest suivant`
+            : ""}
+          )
         </h2>
         {approved.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aucune actualité approuvée cette semaine.</p>
+          <p className="text-sm text-muted-foreground">Aucune actualité approuvée en attente d’envoi.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {approved.map((item) => (
@@ -81,7 +93,7 @@ export default async function WatchAdminPage() {
 
       <section aria-labelledby="watch-pending" className="flex flex-col gap-3">
         <h2 id="watch-pending" className="text-lg font-semibold">
-          À valider ({pending.length})
+          À valider ({pendingCount})
         </h2>
         {pending.length === 0 ? (
           <p className="text-sm text-muted-foreground">Rien en attente.</p>
@@ -104,11 +116,20 @@ export default async function WatchAdminPage() {
             ))}
           </ul>
         )}
+        {pendingCount > PAGE_SIZE && (
+          <nav aria-label="Pages de la file" className="flex items-center gap-4 text-sm">
+            {page > 1 && <Link href={page === 2 ? "/admin/veille" : `/admin/veille?page=${page - 1}`} className="underline">Page précédente</Link>}
+            <span>
+              Page {page} sur {Math.ceil(pendingCount / PAGE_SIZE)}
+            </span>
+            {page * PAGE_SIZE < pendingCount && <Link href={`/admin/veille?page=${page + 1}`} className="underline">Page suivante</Link>}
+          </nav>
+        )}
       </section>
 
       <section aria-labelledby="watch-sources" className="flex flex-col gap-3">
         <h2 id="watch-sources" className="text-lg font-semibold">
-          Sources ({sources.length})
+          Sources ({sources.filter((source) => source.active).length} actives sur {WATCH_MAX_ACTIVE_SOURCES} au maximum)
         </h2>
         {sources.length > 0 && (
           <ul className="flex flex-col gap-2">

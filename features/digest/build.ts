@@ -75,7 +75,7 @@ export async function buildDigest(
       orderBy: { createdAt: "desc" },
       take: 5,
     }),
-    watch ?? digestWatchItems(since),
+    watch ?? digestWatchItems(),
   ]);
 
   if (

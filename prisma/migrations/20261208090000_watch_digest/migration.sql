@@ -39,6 +39,7 @@ CREATE TABLE "WatchItem" (
     "impact" TEXT,
     "reviewedById" TEXT,
     "reviewedAt" TIMESTAMP(3),
+    "digestedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "WatchItem_pkey" PRIMARY KEY ("id")
@@ -48,7 +49,7 @@ CREATE TABLE "WatchItem" (
 CREATE UNIQUE INDEX "WatchSource_feedUrl_key" ON "WatchSource"("feedUrl");
 
 -- CreateIndex
-CREATE INDEX "WatchItem_status_reviewedAt_idx" ON "WatchItem"("status", "reviewedAt");
+CREATE INDEX "WatchItem_status_digestedAt_idx" ON "WatchItem"("status", "digestedAt");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "WatchItem_sourceId_externalId_key" ON "WatchItem"("sourceId", "externalId");

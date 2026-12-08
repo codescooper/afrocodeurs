@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { buildDigest } from "@/features/digest/build";
-import { digestWatchItems } from "@/features/watch/service";
+import { digestWatchItems, markWatchItemsDigested } from "@/features/watch/service";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,8 @@ export async function GET(request: Request) {
   });
 
   // Veille commune à tous : chargée une seule fois (vide tant que WATCH_ENABLED ≠ "true").
-  const watch = await digestWatchItems(since);
+  // Seules les actualités jamais envoyées sont reprises ; on les marque après l'envoi.
+  const watch = await digestWatchItems();
   let sent = 0;
   for (const user of users) {
     const digest = await buildDigest(user, since, watch);
@@ -53,5 +54,7 @@ export async function GET(request: Request) {
     sent += 1;
   }
 
-  return NextResponse.json({ eligible: users.length, sent });
+  if (sent > 0) await markWatchItemsDigested(watch.map((item) => item.id));
+
+  return NextResponse.json({ eligible: users.length, sent, watch: watch.length });
 }

@@ -1638,8 +1638,10 @@ model WatchItem {
   impact       String?
   reviewedById String?
   reviewedAt   DateTime?
+  // Date d'envoi dans un digest : une actualité ne part qu'une fois.
+  digestedAt   DateTime?
   createdAt    DateTime        @default(now())
 
   @@unique([sourceId, externalId])
-  @@index([status, reviewedAt])
+  @@index([status, digestedAt])
 }
