@@ -44,6 +44,16 @@
 - Verifie le 06/12 : execution `20261206T051631Z` en `success`, `offsite: R2`. Archive telechargee depuis R2, empreinte conforme, dechiffree avec la cle serveur, sommes internes OK. Base AfroCodeurs restauree dans un conteneur jetable identique a la production : 268 membres (= production), 24 ressources, 39 migrations.
 - Reste : les archives `local_only` du 29/11 au 05/12 ne sont pas soumises a la rotation (environ 80 Mo chacune), a nettoyer plus tard. La restauration totale sans KVM4 repose sur la cle hors ligne du proprietaire, a conserver en lieu sur.
 
+## Veille IA & dev dans le digest - 8 decembre 2026
+
+- Branche `feat/veille-digest` (PR #126) : rubrique « L'essentiel IA & dev de la semaine », en tete du digest du lundi. Sources choisies par les administrateurs (`/admin/veille`, flux RSS/Atom https publics, lus par l'importeur protege `lib/member-feed.ts`), collecte quotidienne `/api/cron/watch-sync` (05:30 UTC, toutes les sources actives, 30 au maximum ; seuls les articles dates de moins de 7 jours entrent en file, rien n'est publie). Validation un par un par un moderateur, phrase d'impact facultative (20 a 280 caracteres si elle est donnee, sinon l'extrait du media est repris), refusee pour un article trop ancien. 8 actualites maximum par digest, avec lien vers l'article d'origine et lien « Voir toute la veille ». L'objet de l'e-mail cite la premiere actualite. Chaque actualite ne part qu'une fois (`digestedAt`) ; une approbation tardive part au digest suivant. Chaque decision et son audit sont dans une meme transaction.
+- Page publique `/veille` (60 dernieres actualites approuvees, ajoutee au plan du site) : 404 tant que la veille est desactivee.
+- Administration : apercu de la rubrique et de l'objet tels qu'ils partiront, phrase modifiable et retrait possible tant que l'actualite n'est pas envoyee, bouton « Collecter maintenant » (admins, 10 minutes minimum entre deux collectes).
+- Desactivee par defaut : `WATCH_ENABLED=true` active la collecte planifiee, la rubrique et la page publique. Migrations additives `20261208090000_watch_digest` (tables `WatchSource`, `WatchItem`, enum `WatchItemStatus`, deux valeurs `EntityType`) et `20261208120000_watch_seed_sources` (5 sources verifiees ajoutees EN PAUSE : Google AI, Hugging Face, Rest of World, TechCrunch Africa, Disrupt Africa ; un admin les active).
+- Verifie en local apres ajustements (base jetable, build de production, `WATCH_ENABLED=true`) : migrations + 5 sources en pause, collecte reelle (13 articles ; Rest of World en echec ce jour-la), approbation avec et sans phrase, apercu et objet dans l'admin, retrait, delai entre collectes, digest envoye une seule fois avec la rubrique en tete, `/veille` et plan du site. 20 tests veille, suite complete (510), lint, types.
+- Flux illisibles par l'importeur le 08/12 : TechCabal, Techpoint Africa (403), GitHub Blog (redirection), OpenAI News.
+- Reste, avec feu vert du proprietaire : fusion, migration en production, deploiement, activation des sources, puis `WATCH_ENABLED=true`. Une fois activee, une semaine avec seulement des actualites de veille envoie quand meme le digest.
+
 ## Menu mobile - 5 decembre 2026
 
 - Retour produit en attente depuis 43 jours : « Corrige completement le menu mobile AfroCodeurs ».

@@ -104,6 +104,8 @@ enum EntityType {
   PRODUCT_FEEDBACK
   DEVELOPMENT_GOAL
   PLATFORM_UPDATE
+  WATCH_SOURCE
+  WATCH_ITEM
 }
 
 enum ChallengeDifficulty {
@@ -1599,4 +1601,47 @@ model ApiToken {
   createdAt  DateTime  @default(now())
 
   @@index([userId])
+}
+
+// Veille IA & dev pour l'Afrique : sources choisies par l'equipe, articles
+// collectes automatiquement puis valides un par un avant le digest.
+enum WatchItemStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model WatchSource {
+  id            String      @id @default(cuid())
+  name          String
+  feedUrl       String      @unique
+  active        Boolean     @default(true)
+  createdById   String?
+  lastCheckedAt DateTime?
+  lastError     String?
+  createdAt     DateTime    @default(now())
+  items         WatchItem[]
+}
+
+model WatchItem {
+  id           String          @id @default(cuid())
+  sourceId     String
+  source       WatchSource     @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  externalId   String
+  url          String
+  title        String
+  // Extrait du flux, pour aider la relecture : jamais publie tel quel.
+  excerpt      String          @default("")
+  publishedAt  DateTime?
+  status       WatchItemStatus @default(PENDING)
+  // Phrase redigee par l'equipe : pourquoi l'actualite compte pour la communaute.
+  impact       String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  // Date d'envoi dans un digest : une actualité ne part qu'une fois.
+  digestedAt   DateTime?
+  createdAt    DateTime        @default(now())
+
+  @@unique([sourceId, externalId])
+  @@index([status, digestedAt])
 }

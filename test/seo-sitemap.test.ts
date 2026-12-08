@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const queries = vi.hoisted(() => Object.fromEntries(["problem", "knowledge", "solution", "question", "community", "project", "event", "communityVenture", "mentorshipOffer", "challenge", "opportunity"].map(name => [name, { findMany: vi.fn() }])));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: queries }));
 import sitemap from "../app/sitemap";
 
@@ -17,4 +18,11 @@ it("includes discoverable public hubs and only safe entity fields", async () => 
   expect(queries.mentorshipOffer.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { active: true, suspendedAt: null, mentor: { emailVerified: { not: null } } } }));
   expect(queries.challenge.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: { in: ["PUBLISHED", "CLOSED"] } } }));
   expect(queries.opportunity.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: "ACTIVE" } }));
+});
+
+it("lists the watch page only once the watch is enabled", async () => {
+  expect((await sitemap()).some(entry => entry.url.endsWith("/veille"))).toBe(false);
+  vi.stubEnv("WATCH_ENABLED", "true");
+  expect((await sitemap()).some(entry => entry.url.endsWith("/veille"))).toBe(true);
+  vi.unstubAllEnvs();
 });

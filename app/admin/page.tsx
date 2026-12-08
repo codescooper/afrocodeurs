@@ -45,6 +45,7 @@ export default async function AdminPage() {
       <h1 className="text-2xl font-bold">Administration</h1>
       {isAdmin && <Link href="/admin/atlas" className="text-sm underline">Vérifier les demandes de gestion de l’Atlas</Link>}
       <Link href="/admin/constellation" className="text-sm underline">Valider les réalisations de la Constellation</Link>
+      <Link href="/admin/veille" className="text-sm underline">Valider la veille IA & dev du digest</Link>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {[
@@ -74,7 +75,8 @@ export default async function AdminPage() {
           </Link>
           <Link href="/admin/feedback" className={buttonVariants({ variant: "outline", size: "sm" })}>Demandes produit</Link>
           <Link href="/admin/audit" className={buttonVariants({ variant: "outline", size: "sm" })}>Journal des actions</Link>
-          <Link href="/admin/newsletter" className={buttonVariants({ variant: "outline", size: "sm" })}>Gérer la newsletter</Link>\n          <Link href="/admin/brand" className={buttonVariants({ variant: "outline", size: "sm" })}>Gérer la charte</Link>
+          <Link href="/admin/newsletter" className={buttonVariants({ variant: "outline", size: "sm" })}>Gérer la newsletter</Link>
+          <Link href="/admin/brand" className={buttonVariants({ variant: "outline", size: "sm" })}>Gérer la charte</Link>
           <Link href="/updates#roadmap" className={buttonVariants({ variant: "outline", size: "sm" })}>Objectifs de développement</Link>
         </div>
       )}
