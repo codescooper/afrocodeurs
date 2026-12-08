@@ -5,8 +5,15 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
 import { toggleWatchSourceAction } from "@/features/watch/actions";
-import { WatchReviewForm, WatchSourceForm } from "@/features/watch/forms";
-import { WATCH_DIGEST_LIMIT, WATCH_MAX_ACTIVE_SOURCES, WATCH_MAX_AGE_DAYS, watchEnabled } from "@/features/watch/service";
+import { digestSubject, watchSection } from "@/features/digest/build";
+import { WatchApprovedForm, WatchReviewForm, WatchSourceForm, WatchSyncForm } from "@/features/watch/forms";
+import {
+  WATCH_DIGEST_LIMIT,
+  WATCH_MAX_ACTIVE_SOURCES,
+  WATCH_MAX_AGE_DAYS,
+  nextDigestWatchItems,
+  watchEnabled,
+} from "@/features/watch/service";
 
 export const metadata = { title: "Veille IA & dev" };
 
@@ -28,7 +35,7 @@ export default async function WatchAdminPage({ searchParams }: { searchParams: P
   // Les articles trop anciens ne peuvent plus être approuvés : la file ne montre que les récents.
   const pendingWhere = { status: "PENDING" as const, publishedAt: { gte: freshnessStart() } };
 
-  const [sources, pendingCount, pending, approved] = await Promise.all([
+  const [sources, pendingCount, pending, approved, next] = await Promise.all([
     db.watchSource.findMany({
       orderBy: { name: "asc" },
       include: { _count: { select: { items: { where: { status: "PENDING" } } } } },
@@ -43,10 +50,12 @@ export default async function WatchAdminPage({ searchParams }: { searchParams: P
     }),
     db.watchItem.findMany({
       where: { status: "APPROVED", digestedAt: null, publishedAt: { gte: freshnessStart() } },
-      orderBy: { reviewedAt: "desc" },
+      orderBy: [{ reviewedAt: "desc" }, { id: "asc" }],
       include: { source: { select: { name: true } } },
     }),
+    nextDigestWatchItems(),
   ]);
+  const preview = watchSection(next);
 
   return (
     <div className="flex flex-col gap-8">
@@ -54,8 +63,9 @@ export default async function WatchAdminPage({ searchParams }: { searchParams: P
         <h1 className="text-2xl font-bold">Veille IA & dev pour l’Afrique</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
           Les articles des sources ci-dessous arrivent ici chaque jour, sans rien publier. Approuvez au plus{" "}
-          {WATCH_DIGEST_LIMIT} actualités par semaine, chacune avec une phrase écrite par l’équipe : elles
-          rejoignent le digest du lundi, avec le lien vers l’article d’origine. Les articles de plus de{" "}
+          {WATCH_DIGEST_LIMIT} actualités par semaine, de préférence avec une phrase écrite par l’équipe (sinon
+          l’extrait du média est repris) : elles ouvrent le digest du lundi, avec le lien vers l’article
+          d’origine, et apparaissent sur la page publique <code>/veille</code>. Les articles de plus de{" "}
           {WATCH_MAX_AGE_DAYS} jours sont ignorés.
         </p>
         {!watchEnabled() && (
@@ -65,6 +75,22 @@ export default async function WatchAdminPage({ searchParams }: { searchParams: P
           </p>
         )}
       </div>
+
+      {preview.html && (
+        <section aria-labelledby="watch-preview" className="flex flex-col gap-3">
+          <h2 id="watch-preview" className="text-lg font-semibold">
+            Aperçu dans l’e-mail
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Objet : <span className="font-medium text-foreground">{digestSubject(next)}</span>
+          </p>
+          {/* HTML produit par watchSection : chaque valeur y est échappée. */}
+          <div
+            className="rounded-lg border border-border bg-white p-4 text-sm text-neutral-900 [&_a]:text-blue-700 [&_a]:underline [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5"
+            dangerouslySetInnerHTML={{ __html: preview.html }}
+          />
+        </section>
+      )}
 
       <section aria-labelledby="watch-approved" className="flex flex-col gap-3">
         <h2 id="watch-approved" className="text-lg font-semibold">
@@ -84,7 +110,8 @@ export default async function WatchAdminPage({ searchParams }: { searchParams: P
                   {item.title}
                 </a>{" "}
                 <span className="text-muted-foreground">· {item.source.name}</span>
-                <p className="mt-1">{item.impact}</p>
+                {!item.impact && <p className="mt-1 text-muted-foreground">Sans phrase : l’extrait du média sera repris.</p>}
+                <WatchApprovedForm id={item.id} title={item.title} impact={item.impact} />
               </li>
             ))}
           </ul>
@@ -131,6 +158,7 @@ export default async function WatchAdminPage({ searchParams }: { searchParams: P
         <h2 id="watch-sources" className="text-lg font-semibold">
           Sources ({sources.filter((source) => source.active).length} actives sur {WATCH_MAX_ACTIVE_SOURCES} au maximum)
         </h2>
+        {isAdmin && <WatchSyncForm />}
         {sources.length > 0 && (
           <ul className="flex flex-col gap-2">
             {sources.map((source) => (

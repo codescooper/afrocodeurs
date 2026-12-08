@@ -6,7 +6,7 @@ import { ActionForm } from "@/components/shared/action-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { addWatchSourceAction, reviewWatchItemAction } from "./actions";
+import { addWatchSourceAction, editApprovedWatchItemAction, reviewWatchItemAction, syncWatchSourcesAction } from "./actions";
 
 function Status({ state }: { state: { error?: string; success?: string } | undefined }) {
   return (
@@ -46,7 +46,7 @@ export function WatchReviewForm({ id, title }: { id: string; title: string }) {
     <ActionForm action={action} className="flex flex-col gap-2">
       <input type="hidden" name="id" value={id} />
       <label className="flex flex-col gap-1 text-sm font-medium">
-        Pourquoi ça compte pour nous
+        Pourquoi ça compte pour nous (facultatif, sinon l’extrait du média est repris)
         <Textarea
           name="impact"
           maxLength={280}
@@ -64,6 +64,47 @@ export function WatchReviewForm({ id, title }: { id: string; title: string }) {
         </Button>
         <Status state={state} />
       </div>
+    </ActionForm>
+  );
+}
+
+/** Corriger la phrase d'impact ou retirer une actualité approuvée, avant l'envoi. */
+export function WatchApprovedForm({ id, title, impact }: { id: string; title: string; impact: string | null }) {
+  const [state, action, pending] = useActionState(editApprovedWatchItemAction, undefined);
+  if (state?.success === "Actualité retirée du digest.") return <Status state={state} />;
+  return (
+    <ActionForm action={action} className="mt-2 flex flex-col gap-2">
+      <input type="hidden" name="id" value={id} />
+      <Textarea
+        name="impact"
+        maxLength={280}
+        rows={2}
+        defaultValue={impact ?? ""}
+        aria-label={`Phrase d’impact de « ${title} »`}
+        placeholder="Phrase d’impact (facultative)"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" name="intent" value="save" size="sm" variant="outline" disabled={pending}>
+          Enregistrer la phrase
+        </Button>
+        <Button type="submit" name="intent" value="withdraw" size="sm" variant="ghost" disabled={pending}>
+          Retirer du digest
+        </Button>
+        <Status state={state} />
+      </div>
+    </ActionForm>
+  );
+}
+
+/** Collecte immédiate, sans attendre la collecte planifiée. */
+export function WatchSyncForm() {
+  const [state, action, pending] = useActionState(syncWatchSourcesAction, undefined);
+  return (
+    <ActionForm action={action} className="flex flex-wrap items-center gap-3">
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        {pending ? "Collecte en cours…" : "Collecter maintenant"}
+      </Button>
+      <Status state={state} />
     </ActionForm>
   );
 }

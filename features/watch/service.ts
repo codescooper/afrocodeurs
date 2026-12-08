@@ -9,8 +9,9 @@ import { importMemberFeed, normalizeSourceUrl } from "@/lib/member-feed";
 /**
  * Veille IA & dev pour l'Afrique.
  * Les sources sont choisies par l'équipe ; la collecte ne publie rien : chaque
- * article attend qu'un modérateur l'approuve avec une phrase d'impact rédigée
- * par l'équipe. Seuls les articles approuvés apparaissent dans le digest.
+ * article attend qu'un modérateur l'approuve, idéalement avec une phrase d'impact
+ * rédigée par l'équipe. Seuls les articles approuvés apparaissent dans le digest
+ * et sur la page publique /veille.
  */
 
 /** Interrupteur général : collecte planifiée et rubrique du digest. */
@@ -19,9 +20,9 @@ export function watchEnabled(): boolean {
 }
 
 /** Articles plus anciens ignorés à la collecte (évite d'inonder la file). */
-export const WATCH_MAX_AGE_DAYS = 14;
+export const WATCH_MAX_AGE_DAYS = 7;
 /** Nombre maximal d'actualités par digest. */
-export const WATCH_DIGEST_LIMIT = 5;
+export const WATCH_DIGEST_LIMIT = 8;
 /**
  * Toutes les sources actives sont lues à chaque collecte quotidienne : le plafond
  * garantit qu'aucune n'attend plus que la fenêtre de fraîcheur.
@@ -29,6 +30,8 @@ export const WATCH_DIGEST_LIMIT = 5;
 export const WATCH_MAX_ACTIVE_SOURCES = 30;
 const TOO_MANY = `${WATCH_MAX_ACTIVE_SOURCES} sources actives au maximum : mettez-en une en pause d'abord.`;
 const FAILURE = "Lecture du flux impossible. Vérifiez l'adresse du flux RSS ou Atom.";
+/** Délai minimal entre deux collectes lancées à la main. */
+export const WATCH_MANUAL_SYNC_COOLDOWN_MINUTES = 10;
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
@@ -53,11 +56,22 @@ export const watchSourceSchema = z.object({
   feedUrl: z.string().trim().min(1, "Adresse du flux requise.").max(2048),
 });
 
-export const watchImpactSchema = z
-  .string()
-  .trim()
-  .min(20, "Expliquez en 20 caractères minimum pourquoi cette actualité compte.")
-  .max(280, "Phrase d'impact : 280 caractères maximum.");
+/** Phrase d'impact facultative ; si elle est donnée, 20 à 280 caractères. */
+export const watchImpactSchema = z.preprocess(
+  (value) => (value === null || (typeof value === "string" && value.trim() === "") ? undefined : value),
+  z
+    .string()
+    .trim()
+    .min(20, "Phrase d'impact : 20 caractères minimum, ou laissez le champ vide.")
+    .max(280, "Phrase d'impact : 280 caractères maximum.")
+    .optional(),
+);
+
+function parseImpact(input: unknown): { ok: true; impact: string | null } | { ok: false; error: string } {
+  const parsed = watchImpactSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Phrase d'impact invalide." };
+  return { ok: true, impact: parsed.data ?? null };
+}
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -115,9 +129,9 @@ export async function reviewWatchItem(
 ): Promise<Result> {
   let impact: string | null = null;
   if (decision === "approve") {
-    const parsed = watchImpactSchema.safeParse(impactInput);
-    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Phrase d'impact invalide." };
-    impact = parsed.data;
+    const parsed = parseImpact(impactInput);
+    if (!parsed.ok) return parsed;
+    impact = parsed.impact;
     const item = await db.watchItem.findUnique({ where: { id }, select: { publishedAt: true } });
     if (!item) return { ok: false, error: "Article introuvable." };
     if (!isFresh(item.publishedAt, now)) {
@@ -132,6 +146,34 @@ export async function reviewWatchItem(
     });
     if (!count) return { ok: false, error: "Cet article a déjà été traité." };
     await recordAudit({ actorId, action: "UPDATE", entityType: "WATCH_ITEM", entityId: id, after: { status, impact } }, tx);
+    return { ok: true };
+  });
+}
+
+/** Une actualité approuvée mais pas encore envoyée peut encore être corrigée ou retirée. */
+const NOT_SENT = { status: "APPROVED" as const, digestedAt: null };
+
+/** Corriger la phrase d'impact d'une actualité approuvée, avant son envoi. */
+export async function updateWatchImpact(actorId: string, id: string, impactInput: unknown): Promise<Result> {
+  const parsed = parseImpact(impactInput);
+  if (!parsed.ok) return parsed;
+  return db.$transaction(async (tx): Promise<Result> => {
+    const { count } = await tx.watchItem.updateMany({ where: { id, ...NOT_SENT }, data: { impact: parsed.impact } });
+    if (!count) return { ok: false, error: "Actualité déjà envoyée ou retirée." };
+    await recordAudit({ actorId, action: "UPDATE", entityType: "WATCH_ITEM", entityId: id, after: { impact: parsed.impact } }, tx);
+    return { ok: true };
+  });
+}
+
+/** Retirer une actualité approuvée avant son envoi : elle est écartée. */
+export async function withdrawWatchItem(actorId: string, id: string, now = new Date()): Promise<Result> {
+  return db.$transaction(async (tx): Promise<Result> => {
+    const { count } = await tx.watchItem.updateMany({
+      where: { id, ...NOT_SENT },
+      data: { status: "REJECTED", reviewedById: actorId, reviewedAt: now },
+    });
+    if (!count) return { ok: false, error: "Actualité déjà envoyée ou retirée." };
+    await recordAudit({ actorId, action: "UPDATE", entityType: "WATCH_ITEM", entityId: id, after: { status: "REJECTED" } }, tx);
     return { ok: true };
   });
 }
@@ -183,25 +225,57 @@ export async function syncWatchSources(now = new Date()) {
   return { checked: sources.length, added, failed };
 }
 
+/** `impact` : la phrase de l'équipe, à défaut le début de l'extrait du média. */
 export type DigestWatchItem = { id: string; title: string; url: string; impact: string; source: string };
 
+/** Extrait affiché quand l'équipe n'a pas écrit de phrase d'impact. */
+export function excerptFallback(excerpt: string, max = 200): string {
+  if (excerpt.length <= max) return excerpt;
+  const cut = excerpt.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
 /**
- * Actualités approuvées pas encore envoyées et toujours récentes, pour le digest
- * (vide si la veille est désactivée). Une approbation tardive part au digest suivant.
+ * Prochain envoi, sans tenir compte de l'interrupteur : sert aussi à l'aperçu de
+ * l'administration. Une approbation tardive part au digest suivant.
  */
-export async function digestWatchItems(now = new Date()): Promise<DigestWatchItem[]> {
-  if (!watchEnabled()) return [];
+export async function nextDigestWatchItems(now = new Date()): Promise<DigestWatchItem[]> {
   const rows = await db.watchItem.findMany({
     where: {
-      status: "APPROVED",
-      digestedAt: null,
+      ...NOT_SENT,
       publishedAt: { gte: new Date(now.getTime() - WATCH_MAX_AGE_DAYS * DAY), lte: new Date(now.getTime() + CLOCK_SKEW) },
     },
-    orderBy: { reviewedAt: "desc" },
+    orderBy: [{ reviewedAt: "desc" }, { id: "asc" }],
     take: WATCH_DIGEST_LIMIT,
-    select: { id: true, title: true, url: true, impact: true, source: { select: { name: true } } },
+    select: { id: true, title: true, url: true, impact: true, excerpt: true, source: { select: { name: true } } },
   });
-  return rows.map((row) => ({ id: row.id, title: row.title, url: row.url, impact: row.impact ?? "", source: row.source.name }));
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    url: row.url,
+    impact: row.impact || excerptFallback(row.excerpt),
+    source: row.source.name,
+  }));
+}
+
+/** Actualités du digest (vide si la veille est désactivée). */
+export async function digestWatchItems(now = new Date()): Promise<DigestWatchItem[]> {
+  if (!watchEnabled()) return [];
+  return nextDigestWatchItems(now);
+}
+
+/**
+ * Collecte lancée à la main par un administrateur : refusée si une collecte a eu
+ * lieu il y a moins de WATCH_MANUAL_SYNC_COOLDOWN_MINUTES minutes.
+ */
+export async function manualSyncWatchSources(now = new Date()) {
+  const last = await db.watchSource.aggregate({ where: { active: true }, _max: { lastCheckedAt: true } });
+  const lastAt = last._max.lastCheckedAt;
+  if (lastAt && now.getTime() - lastAt.getTime() < WATCH_MANUAL_SYNC_COOLDOWN_MINUTES * 60 * 1000) {
+    return { ok: false as const, error: `Une collecte a eu lieu il y a moins de ${WATCH_MANUAL_SYNC_COOLDOWN_MINUTES} minutes.` };
+  }
+  return { ok: true as const, ...(await syncWatchSources(now)) };
 }
 
 /** Marque les actualités comme envoyées : elles ne repartiront pas. */
