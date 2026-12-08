@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { buildDigest } from "@/features/digest/build";
+import { digestWatchItems } from "@/features/watch/service";
 
 export const dynamic = "force-dynamic";
 
@@ -37,9 +38,11 @@ export async function GET(request: Request) {
     take: 2000,
   });
 
+  // Veille commune à tous : chargée une seule fois (vide tant que WATCH_ENABLED ≠ "true").
+  const watch = await digestWatchItems(since);
   let sent = 0;
   for (const user of users) {
-    const digest = await buildDigest(user, since);
+    const digest = await buildDigest(user, since, watch);
     if (!digest) continue;
     await sendEmail({
       to: user.email,

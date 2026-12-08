@@ -10,6 +10,14 @@
 - Verifie le 06/12 : execution `20261206T051631Z` en `success`, `offsite: R2`. Archive telechargee depuis R2, empreinte conforme, dechiffree avec la cle serveur, sommes internes OK. Base AfroCodeurs restauree dans un conteneur jetable identique a la production : 268 membres (= production), 24 ressources, 39 migrations.
 - Reste : les archives `local_only` du 29/11 au 05/12 ne sont pas soumises a la rotation (environ 80 Mo chacune), a nettoyer plus tard. La restauration totale sans KVM4 repose sur la cle hors ligne du proprietaire, a conserver en lieu sur.
 
+## Veille IA & dev dans le digest - 8 decembre 2026
+
+- Branche `feat/veille-digest` : rubrique « Veille IA & dev pour l'Afrique » du digest du lundi. Sources choisies par les administrateurs (`/admin/veille`, flux RSS/Atom https publics, lus par l'importeur protege `lib/member-feed.ts`), collecte quotidienne `/api/cron/watch-sync` (05:30 UTC, articles de moins de 14 jours, rien n'est publie), validation un par un par un moderateur avec une phrase d'impact ecrite par l'equipe (20 a 280 caracteres), 5 actualites maximum par digest avec lien vers l'article d'origine.
+- Desactivee par defaut : `WATCH_ENABLED=true` active la collecte et la rubrique. Migration additive `20261208090000_watch_digest` (tables `WatchSource`, `WatchItem`, enum `WatchItemStatus`, deux valeurs `EntityType`).
+- Verifie en local (base jetable, build de production) : migrations appliquees, ajout de source, collecte reelle (31 articles de 9 flux testes), approbation, refus d'une phrase trop courte, rubrique presente dans le digest. 9 tests (`test/watch.test.ts`), suite complete, lint, types, build.
+- Flux testes le 08/12 : lisibles = Google AI (`blog.google/technology/ai/rss/`), Hugging Face (`huggingface.co/blog/feed.xml`), Rest of World (`restofworld.org/feed/latest/`), TechCrunch Africa (`techcrunch.com/tag/africa/feed/`), Disrupt Africa (`disrupt-africa.com/feed/`) ; illisibles par l'importeur = TechCabal, Techpoint Africa (403), GitHub Blog (redirection), OpenAI News.
+- Reste, avec feu vert du proprietaire : fusion, migration en production, deploiement, choix des sources, puis `WATCH_ENABLED=true`. Une fois activee, une semaine avec seulement des actualites de veille envoie quand meme le digest.
+
 ## Menu mobile - 5 decembre 2026
 
 - Retour produit en attente depuis 43 jours : « Corrige completement le menu mobile AfroCodeurs ».

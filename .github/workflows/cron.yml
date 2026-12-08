@@ -16,6 +16,7 @@ on:
     - cron: "23 * * * *" # Ressources en attente depuis 24 h — chaque heure
     - cron: "0 8 * * 1" # Digest hebdomadaire — lundi 08:00 UTC
     - cron: "0 4 * * *" # Sync des roadmaps GitHub — chaque jour 04:00 UTC
+    - cron: "30 5 * * *" # Collecte de la veille IA & dev — chaque jour 05:30 UTC
     - cron: "5,20,35,50 * * * *" # Rappels d’événements — toutes les 15 minutes
   workflow_dispatch: {} # Déclenchement manuel (lance les deux tâches)
 
@@ -51,6 +52,20 @@ jobs:
           code=$(curl -sS --max-time 600 -o /tmp/out -w '%{http_code}' \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             "$BASE_URL/api/cron/digest")
+          echo "HTTP $code"
+          cat /tmp/out; echo
+          test "$code" = "200"
+
+  watch-sync:
+    name: Collecte de la veille
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '30 5 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Appeler /api/cron/watch-sync
+        run: |
+          code=$(curl -sS --max-time 600 -o /tmp/out -w '%{http_code}' \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "$BASE_URL/api/cron/watch-sync")
           echo "HTTP $code"
           cat /tmp/out; echo
           test "$code" = "200"
