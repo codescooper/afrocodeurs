@@ -1,7 +1,41 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-12-06**
+**Dernière MAJ : 2026-12-07**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
+
+## Passation vers un nouveau poste - 7 decembre 2026
+
+**Objectif.** AfroCodeurs (`https://afrocodeurs.org`) est la plateforme communautaire des developpeurs africains et afrodescendants : forum, ressources (knowledge), Atlas des solutions, Constellation (realisations), mentorat, messagerie, agenda, opportunites, et un serveur MCP pour brancher un assistant IA.
+
+**Etat reel au 07/12.**
+- `main` = `c725445` sur GitHub (`codescooper/afrocodeurs`). Production = image `afrocodeurs-web:main-3aebf91` (le code applicatif de `main` ; les commits suivants ne touchent que STATUS.md). Aucune PR ouverte de cette session.
+- Livre recemment : menu mobile complet (#122), outil MCP `site_overview` et correctif des vues (#119/#120), couverture des ressources, guide MCP publie.
+- Sauvegardes : tous les jours a 03:30 UTC (`awema-backup.timer`), archive chiffree avec `age` 1.4 en mode post-quantique hybride (cles `age1pq1…`, ML-KEM + X25519, en place depuis le 04/12 ; la remarque « non post-quantique » de la section du 4/12 est anterieure) gardee sur KVM4 et copiee sur Cloudflare R2 (`awema-sauvegardes/awema/daily/`, 90 jours). Restauration verifiee le 06/12.
+- Cle de dechiffrement hors serveur (pour relire R2 si KVM4 disparait) : rangee par le proprietaire dans **Bitwarden** (note securisee « Cle hors ligne sauvegardes Awema (age) ») ; fichier d'origine `Documents\cles-barafor\barafor-offline.agekey` sur l'ancien PC, a copier aussi sur une cle USB chiffree (BitLocker To Go, avec mot de passe) rangee hors du domicile : quiconque detient ce fichier peut dechiffrer les archives R2. Jamais dans Git ni sur le serveur.
+
+**Lancer en local sur un nouveau PC.**
+1. Prerequis : Git, Node.js 22 (`.nvmrc`), Docker Desktop (ou PostgreSQL 17 installe), `gh` connecte au compte GitHub.
+2. `git clone https://github.com/codescooper/afrocodeurs.git afrocodeurs` puis `cd afrocodeurs` et `npm install`.
+3. Base locale : `docker run -d --name afro-db -p 5432:5432 -e POSTGRES_USER=afrocodeurs -e POSTGRES_PASSWORD=afrocodeurs -e POSTGRES_DB=afrocodeurs postgres:17-alpine` (identifiants de dev seulement, ceux attendus par `.env.example`). Avec un PostgreSQL installe, creer le role et la base `afrocodeurs` equivalents.
+4. Copier `.env.example` en `.env`. Minimum : `DATABASE_URL` (la valeur d'exemple pointe sur la base ci-dessus), `AUTH_SECRET` (`openssl rand -base64 32`), `NEXTAUTH_URL=http://localhost:3000`. Le reste est optionnel en local (OAuth, VAPID, Meilisearch, S3, Turnstile, Resend, Sentry, Discord, `CRON_SECRET`) : sans valeur, la fonction est desactivee ou journalisee en console. Ne jamais reprendre les valeurs de production.
+5. `npx prisma migrate deploy` puis `node seed.mjs` (comptes de demo).
+6. `.\run.ps1 start` (http://localhost:3000). Controles avant PR : `npm run lint`, `npm test`, `node --test scripts/check-public-discovery.test.mjs`, `npm run build`. Sans `CONSTELLATION_TEST_DATABASE_URL` et `MENTORSHIP_TEST_DATABASE_URL` (bases `constellation_test` et `mentorship_test` migrees), `npm test` saute les suites d'integration PostgreSQL : la CI les execute (voir `.github/workflows/ci.yml`). `.\run.ps1 help` liste les commandes.
+7. Acces production : alias SSH `kvm4` (cle SSH personnelle a recreer ou copier sur le nouveau PC, hors Git). Deploiement, toujours avec le feu vert du proprietaire et un seul deploiement a la fois :
+   1. noter l'image en cours (`docker inspect awema-production-afro-web-1 --format '{{.Config.Image}}'`) ;
+   2. sauvegarde `/opt/afrocodeurs/backups/main-<sha>-<horodatage>` (`compose.json` + `pg_dump -Fc` verifie par `pg_restore -l`) ;
+   3. clone dans `/opt/afrocodeurs/main-<sha>-<horodatage>` et checkout du SHA ;
+   4. `docker build --target runner -t afrocodeurs-web:main-<sha> --build-arg NEXT_PUBLIC_VAPID_PUBLIC_KEY=...` (cle publique lue sur le serveur) ;
+   5. si la version contient une migration Prisma : l'appliquer d'abord (`prisma migrate deploy` contre la base de production), apres accord explicite ;
+   6. reverifier que l'image en cours est toujours celle notee en 1 (sinon s'arreter), puis remplacer le tag dans `/opt/awema-migration/production-ready/compose.json` ;
+   7. `docker compose -p awema-production -f /opt/awema-migration/production-ready/compose.json up -d --no-deps afro-web`, puis controles HTTP.
+
+**Hors Git, a copier a la main depuis l'ancien PC** (dossier `Documents\ChatGPT\Afrocodeurs\`) : `premier-agent-ia\` (kit « premier agent IA », 1,7 Mo) et son `premier-agent-ia.zip`, `publication-kit\` et `publication-kit-afrocodeurs.zip`, `vps-download-service\` et `vps-download-service.tar.gz`, `premier-agent-site.tar.gz`. Plus `Documents\cles-barafor\` (cle hors ligne).
+
+**Decisions en attente du proprietaire.**
+- Actions du bilan du 5/12 : relance du forum (question de la semaine), premier evenement de l'agenda, bandeau « Confirme ton e-mail » (70 membres sur 268 non verifies), sans envoi d'e-mail sans accord.
+- Nettoyage des archives `local_only` du 29/11 au 05/12 sur KVM4 (~80 Mo chacune).
+- Tester `site_overview` avec un nouveau jeton « Moderation » et revoquer l'ancien jeton MCP.
+- Points de lancement public toujours ouverts (domaine Resend, mentions legales) : voir « En cours / A faire » (liste revue le 07/12 ; les autres sections datees sont historiques).
 
 ## Copie hors serveur sur Cloudflare R2 - 6 decembre 2026
 
@@ -313,11 +347,11 @@
 - [ ] Configurer un domaine d'envoi et le vérifier dans Resend ; aucun domaine n'est actuellement enregistré et `EMAIL_FROM` utilise `resend.dev`.
 - [ ] Tester en production la réception de l'email d'inscription, de vérification et de réinitialisation avec une adresse externe.
 - [ ] Renseigner l'identité/statut/adresse de l'éditeur, le directeur de publication et le droit applicable dans les pages légales.
-- [ ] Confirmer que `contact@`, `privacy@`, `abuse@` et `conduct@` routent vers de vraies boîtes ; `afrocodeurs.org` ne résout pas actuellement en DNS.
+- [ ] Confirmer que `contact@`, `privacy@`, `abuse@` et `conduct@` routent vers de vraies boîtes (le domaine `afrocodeurs.org` resout et sert la production).
 - [ ] Confirmer la rotation des clés Resend et Turnstile précédemment exposées ; seule la rotation de `CRON_SECRET` est vérifiée ici.
 - [ ] Configurer VAPID et tester Web Push de bout en bout si cette fonction doit faire partie du lancement.
 - [ ] Configurer un stockage objet S3 avant de promouvoir l'upload de médias en production.
-- [ ] Activer Sentry avant le lancement public, ou formaliser la surveillance des logs Railway comme solution temporaire.
+- [ ] Activer Sentry avant le lancement public, ou formaliser la surveillance des journaux Docker sur KVM4 comme solution temporaire.
 
 ## ⏭️ Prochaine action
 
@@ -327,7 +361,7 @@
 
 - Sans domaine Resend vérifié, les emails transactionnels ne sont pas livrables à tous : inscription, vérification et récupération de compte sont dégradées.
 - Les mentions légales restent incomplètes tant que l'identité de l'éditeur et du directeur de publication n'est pas fournie.
-- Le stockage média local est éphémère sur Railway sans S3 ; Web Push, Sentry et OAuth sont inactifs faute de configuration.
+- Les médias televerses sont sur le disque de KVM4 (inclus dans la sauvegarde quotidienne), pas sur un stockage objet ; Web Push, Sentry et OAuth sont inactifs faute de configuration.
 
 ## 🚦 Verdict de lancement
 
@@ -335,4 +369,4 @@
 
 ## 🧱 Stack & structure
 
-Next.js 16.2.7 (App Router) + React 19, Auth.js v5, Prisma 7/PostgreSQL, Vitest, Railway et GitHub Actions. Architecture modulaire `features/<domaine>/`, Server Actions protégées par les gardes centralisées de `lib/guard.ts`.
+Next.js 16.4.6 (App Router) + React 19, Auth.js v5, Prisma 7/PostgreSQL, Vitest, Docker sur le VPS KVM4 (Traefik/Coolify) et GitHub Actions ; sauvegardes chiffrees copiees sur Cloudflare R2. Architecture modulaire `features/<domaine>/`, Server Actions protégées par les gardes centralisées de `lib/guard.ts`.
