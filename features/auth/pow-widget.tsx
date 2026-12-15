@@ -84,10 +84,10 @@ export function PowWidget() {
           Vérification anti-robot…
         </span>
       )}
-      {phase === "ready" && <span className="text-emerald-600">✓ Vérifié</span>}
+      {phase === "ready" && <span className="text-emerald-600">✓ Preuve de travail validée</span>}
       {phase === "error" && (
         <span className="text-destructive">
-          Vérification indisponible — tu peux quand même envoyer.
+          Preuve de travail indisponible. Recharge la page pour réessayer.
         </span>
       )}
 

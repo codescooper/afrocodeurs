@@ -1,0 +1,24 @@
+⚠ Slow filesystem detected. The benchmark took 231ms. If C:\Users\BEJ technologie\Documents\AwemA\afrocodeurs-docs\afrocodeurs-docs\afrocodeurs\.next/dev is a network drive, consider moving it to a local folder.
+See more: https://nextjs.org/docs/app/guides/local-development
+⚠ Blocked cross-origin request to Next.js dev resource /_next/webpack-hmr from "192.168.99.59".
+Cross-origin access to Next.js dev resources is blocked by default for safety.
+
+To allow this host in development, add it to "allowedDevOrigins" in next.config.js and restart the dev server:
+
+// next.config.js
+module.exports = {
+  allowedDevOrigins: ['192.168.99.59'],
+}
+
+Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
+⨯ TypeError: Cannot read properties of null (reading 'user')
+    at DashboardPage (app\(dashboard)\dashboard\page.tsx:20:25)
+  18 | export default async function DashboardPage() {
+  19 |   const session = await auth();
+> 20 |   const user = session!.user;
+     |                         ^
+  21 |
+  22 |   const [
+  23 |     rep, {
+  digest: '66142227'
+}

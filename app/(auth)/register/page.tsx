@@ -9,7 +9,20 @@ import { PowWidget } from "@/features/auth/pow-widget";
 import { Button } from "@/components/ui/button";
 
 export default function RegisterPage() {
-  const [state, formAction, pending] = useActionState(registerAction, undefined);
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
+  const [captchaReady, setCaptchaReady] = useState(!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+  const [fields, setFields] = useState({ name: "", username: "", email: "", password: "" });
+  const [state, formAction, pending] = useActionState(async (
+    previous: Awaited<ReturnType<typeof registerAction>>, data: FormData,
+  ) => {
+    const result = await registerAction(previous, data);
+    // Les preuves sont à usage unique, même si la suite de l'inscription échoue.
+    if (result?.error) {
+      setCaptchaReady(!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+      setVerificationAttempt((attempt) => attempt + 1);
+    }
+    return result;
+  }, undefined);
   const [usernameNormalized, setUsernameNormalized] = useState(false);
 
   return (
@@ -26,6 +39,8 @@ export default function RegisterPage() {
           Nom (optionnel)
           <input
             name="name"
+            value={fields.name}
+            onChange={(event) => setFields((v) => ({ ...v, name: event.target.value }))}
             type="text"
             autoComplete="name"
             className="rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary"
@@ -35,6 +50,8 @@ export default function RegisterPage() {
           Nom d&apos;utilisateur
           <input
             name="username"
+            value={fields.username}
+            onChange={(event) => setFields((v) => ({ ...v, username: event.target.value.toLowerCase() }))}
             type="text"
             required
             pattern="[a-z0-9_]+"
@@ -61,6 +78,8 @@ export default function RegisterPage() {
           Email
           <input
             name="email"
+            value={fields.email}
+            onChange={(event) => setFields((v) => ({ ...v, email: event.target.value }))}
             type="email"
             required
             autoComplete="email"
@@ -71,6 +90,8 @@ export default function RegisterPage() {
           Mot de passe
           <input
             name="password"
+            value={fields.password}
+            onChange={(event) => setFields((v) => ({ ...v, password: event.target.value }))}
             type="password"
             required
             minLength={8}
@@ -79,15 +100,15 @@ export default function RegisterPage() {
           />
         </label>
 
-        <TurnstileWidget />
-        <PowWidget />
+        <TurnstileWidget key={`captcha-${verificationAttempt}`} onReadyChange={setCaptchaReady} />
+        <PowWidget key={`pow-${verificationAttempt}`} />
 
         {state?.error && (
-          <p className="text-sm text-destructive">{state.error}</p>
+          <p role="alert" className="text-sm text-destructive">{state.error}</p>
         )}
 
-        <Button type="submit" disabled={pending} size="lg">
-          {pending ? "Création…" : "Créer mon compte"}
+        <Button type="submit" disabled={pending || !captchaReady} size="lg">
+          {pending ? "Création…" : !captchaReady ? "Vérification Cloudflare…" : "Créer mon compte"}
         </Button>
       </form>
 
