@@ -1,5 +1,13 @@
 # STATUS — AfroCodeurs
 
+> Complement documentaire du 2026-11-13 : voir
+> [memoire Resend/Railway](docs/transmission/2026-11-13-resend-railway/README.md).
+> Ce clone (4ffd524) est ancien ; les constats ci-dessous ne sont pas un audit
+> actuel. Une transmission Obsidian plus recente cite un autre worktree.
+> Prochaine action de cette reprise : confirmer dans le worktree recent la
+> rotation des secrets exposes avant de reprendre la recette email.
+> La prochaine action historique ci-dessous reste archivee, non revalidee.
+
 **Dernière MAJ : 2026-08-17**
 > Statut actualisé à partir du dépôt, de Railway, de GitHub Actions, de Resend et de contrôles HTTP réels.
 
