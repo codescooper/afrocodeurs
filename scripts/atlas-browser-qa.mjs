@@ -105,6 +105,15 @@ try {
   await mobile.goto(new URL(`/atlas/${solution.slug}`, origin).href);
   assert.equal(await mobile.getByText(/code personnel à vérifier/).count(), 0);
   console.log(JSON.stringify({ ok: true, checks: ["credentials login", "invalid claim preserves input", "independent claim approval", "invite requires consent", "co-manager acceptance", "transfer removes sender only after acceptance", "mobile filters and no overflow", "private evidence not rendered anonymously"], screenshots: output }));
+} catch (error) {
+  for (const [index, context] of contexts.entries()) {
+    const page = context.pages()[0];
+    if (page) {
+      console.error(`QA page ${index}: ${page.url()}`);
+      await page.screenshot({ path: join(output, `failure-${index}.png`), fullPage: true }).catch(() => {});
+    }
+  }
+  throw error;
 } finally {
   for (const context of contexts) await context.close();
   await browser.close();

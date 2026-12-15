@@ -1,7 +1,15 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-10-26**
+**Dernière MAJ : 2026-11-13**
 > Le triage du 19 octobre porte sur origin/main (21e6f27). Les constats historiques ci-dessous sur Railway et les services externes ne constituent pas un audit actuel de production.
+
+## Transmission documentaire - 13 novembre 2026
+
+- Memoire de la session PoW ajoutee dans `docs/transmission/2026-11-13-pow/README.md` : architecture, procedures sans IA, preuves historiques et limites des affirmations initiales.
+- Transmission de la stabilisation beta ajoutee dans `docs/transmission/2026-11-13-beta-stabilisation/README.md` : PR #85, spinner anti-robot, dependances, deploiement VPS, incidents, recette et retour arriere.
+- Verification documentaire du 13 novembre : PR #85 et #99 fusionnees, PR #103 ouverte et bloquee en attente de revue, production healthy sur une image plus recente `pr102-268fc5c`. Le PoW public reste actif en difficulte 20 ; aucune inscription complete ni email n'a ete declenche aujourd'hui.
+- Ancien dossier du chat absent ; documentation conservee dans le checkout de recuperation. Aucun code produit, test produit, deploiement ou secret modifie par cette capitalisation.
+- La prochaine action produit ci-dessous est preservee ; cette note ne constitue pas une nouvelle verification de production ou des PR.
 
 ## Atlas des solutions - 26 octobre 2026
 
@@ -206,7 +214,7 @@
 
 ## ⏭️ Prochaine action
 
-**Faire revoir la PR #99 de fiabilite formulaires et auto-validation Constellation avant fusion et deploiement.**
+**Faire revoir independamment la PR #103 sur la fiabilite d'inscription et la configuration anti-robot au runtime, puis executer sa recette navigateur complete avant livraison.**
 
 ## ⚠️ Risques
 
