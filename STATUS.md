@@ -1,16 +1,195 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-10-30**
+**Dernière MAJ : 2026-11-13**
 > Le triage du 19 octobre porte sur origin/main (21e6f27). Les constats historiques ci-dessous sur Railway et les services externes ne constituent pas un audit actuel de production.
 
-## Securisation prioritaire - 30 octobre 2026
+## Memoire et passation - 13 novembre 2026
 
-- PR #102 : quotas Credentials partages, revocation des sessions et Web Push borne.
-- Migration additive `20261030090000_auth_session_security`, avant le nouveau build.
-- Anciennes sessions : reconnexion requise lors du deploiement.
-- 324 tests locaux reussis, sans ignore, dont 53 nouveaux tests de securite.
-- Build Next/TypeScript reussi ; recette HTTP isolee ajoutee a la CI.
-- Aucun deploiement ; revue independante et CI requises avant fusion.
+- Complement documentaire Claude Code / Obsidian : docs/transmission/2026-11-13-obsidian/.
+  Historique de juin distingue des constats actuels ; anciens fichiers de commandes,
+  activation du journal et hook post-commit absents aux emplacements controles.
+  Aucune restauration, aucun test MCP, commit ou deploiement dans cette tache.
+  Reprise integration : restaurer et tester en bac a sable lors d'une tache distincte.
+  La prochaine action produit ci-dessous reste inchangee.
+
+- Documentation dans docs/transmission/2026-11-13/ : index, bilan et reprise sans IA.
+- Trois notes copiees et relues dans Obsidian, egalite SHA-256 confirmee ; liens
+  relatifs verifies, index AwemA-Dev et fiche projet lies sans effacer l'historique.
+- Code carte et package lus aujourd'hui ; aucun test applicatif relance, aucune
+  modification du produit, aucun commit/push ni deploiement dans cette tache.
+- GitHub consulte : #104 fusionnee ; #103 et #105 ouvertes. CI et GitGuardian de
+  #105 confirmes verts (run 43302377917). Production non inspectee aujourd'hui.
+- Ancienne note Obsidian Railway a considerer historique ; statut VPS rapporte,
+  non verifie par acces serveur. Conservation des anciens points a faire valider.
+- Prochaine action unique : obtenir une revue independante de la PR #103 avant
+  de preparer la livraison coordonnee. Notes historiques ci-dessous conservees.
+
+## Carte des presences - 12 novembre 2026
+
+- Branche codex/presence-all-time, commit 9842022 : suppression du filtre 30 jours,
+  toutes les positions conservees sont retournees ; regroupement et anonymat preserves.
+- Positions par navigateur, pas des comptes membres uniques ni un historique de
+  deplacements. Ajout du retrait volontaire et information de conservation actualisee.
+- Quatre tests API/interface passes, lint cible et TypeScript passes. Pas de recette
+  navigateur reel ni d'acces aux donnees production, aucune migration ou livraison.
+- Prochaine action unique : faire valider le correctif de carte avant deploiement.
+
+## Revue des PR - 6 novembre 2026
+
+- Seule PR ouverte : #103 ; #104 fusionnee, main e2f73b7 et sa CI verts.
+- Branche #103 a jour avec main. Correctif e8c88c0 : navigateur CI Chrome coherent
+  et recette entree communautaire restauree en plus de l'inscription.
+- CI 42167516418 verte : 366 tests passes sans ignore, lint/build/audit production,
+  GitGuardian et recettes Constellation/securite/inscription/entree reussis ensemble.
+- Aucun deploiement. Approbation independante encore requise pour #103.
+- Prochaine action unique : obtenir la revue independante de la PR #103.
+
+## Entree communautaire - PR #104, 6 novembre 2026
+
+- Direction approuvee : scene et enigme d'origine, invitation a rejoindre plutot
+  que chantier, choix Simple visiteur visible. Membres connectes et liens publics libres.
+- Preference visiteur non identifiante de 90 jours, sans permission d'inscription ;
+  contenu public SSR conserve, indices sans perte de progression, musique sur demande.
+- Candidate `482f1c7`, CI 42160900866 : 338 tests passes, zero ignore, lint/build,
+  audit des dependances de production et recettes Constellation/securite/entree verts.
+- Sept groupes de controles navigateur passes, dont panne/reessai, accueil en cache,
+  enigme reelle ouvrant le formulaire, membre connecte et reduced-motion.
+- Captures 320/390/768/1440 px inspectees sans debordement ; scene non vide et animee.
+  Chrome CI uniquement : Safari, appareils physiques et boite email externe non testes.
+- PR https://github.com/codescooper/afrocodeurs/pull/104 ; aucune migration ni livraison.
+  PR #103 encore ouverte au debut du travail : livrer C01 avant cette entree pour
+  ne pas confondre l'ouverture du formulaire avec la correction de l'inscription.
+- Etat historique avant fusion ; PR #104 desormais fusionnee, voir revue ci-dessus.
+
+## Audit approfondi - 30 octobre 2026
+
+### Lot C01 - PR #103 prete pour revue, non deployee
+
+- Branche `codex/fix-signup-release-parity`, PR
+  https://github.com/codescooper/afrocodeurs/pull/103.
+- Patches auth serveur repris dans Git ; parametres publics Turnstile/PoW fournis
+  au runtime par la page serveur. Readiness refuse la configuration incomplete.
+- Conservation des champs, renouvellement des preuves et reessais sans reload ;
+  calcul PoW borne et renouvellement a expiration. Aucun secret mis dans Git.
+- CI finale `18c4a08`, run 41092117807 : 352 tests passes, zero ignore,
+  lint/build et recettes Constellation/securite/inscription reussis. GitGuardian vert.
+- Huit controles navigateur inscription passes, dont script CAPTCHA bloque puis
+  recharge, preuve absente refusee, erreur metier, conservation des champs,
+  creation/session, lien email consomme et reconnexion dans un second contexte.
+- Captures 320/390/768/1440 px inspectees, aucun debordement ; ordre clavier de base
+  teste. Cles dummy officielles et base isolee, comptes nettoyes. Reception email
+  externe et Safari/Android physiques non testes. Pas de deploiement.
+- Avant livraison : fournir la cle publique du widget Turnstile correspondant
+  au secret actuel ; aucune migration de base pour cette PR.
+- Premiere recette CI : Constellation, sessions et protections push passes ;
+  preuve CAPTCHA absente refusee. Un bandeau cookies recouvrant le bouton mobile
+  apres erreur a ete reproduit, puis corrige a la source par reservation de sa
+  hauteur reelle. Correctif inclus dans la CI finale verte.
+- PR sortie du brouillon ; approbation independante encore requise. Procedure
+  et limites versionnees dans `docs/SIGNUP-C01.md`.
+
+### Etat de l'audit avant corrections
+
+- Plan complet prepare dans `audit/full-20261030/REPORT.md`, section Plan de
+  correction : 12 lots C01-C12, dependances, criteres de validation, migrations,
+  rollback et gate de lancement. Les lots etaient a faire ; aucune correction
+  ni livraison effectuee lors de la preparation du plan.
+
+- Rapport local confidentiel : `audit/full-20261030/REPORT.md` ; aucune correction
+  applicative ni livraison pendant l'audit.
+- 70 visites page/ecran, 44 controles axe ; debordements Explorer/Ressources/Projets,
+  contrastes insuffisants et filtre forum invalide en 500 confirmes.
+- Inscription : bouton bloque sur deux essais, aucun CAPTCHA charge alors que le
+  secret serveur est present. Worker PoW isole fonctionnel ; echec du widget a isoler.
+- Overlay Constellation opaque, focus et fermeture Echap valides sur mobile.
+- Suite locale : 298 passes, 26 ignores ; npm audit : zero avis connu.
+- Trois reproductions metier confirment badge de verification non invalide,
+  points rejouables et identite GitHub declarative. Les trois failles PR #102 sont
+  fermees, mais les quatre patches auth serveur restent hors main.
+- Les notes Railway et anciennes configurations plus bas sont historiques :
+  production actuelle sur VPS, uploads persistants et Web Push livre.
+
+## Deploiement securite PR #102 - 30 octobre 2026
+
+- Fusion confirmee `268fc5c` ; image active
+  `afrocodeurs-web:pr102-268fc5c-20261030t051455z`, migration securite appliquee.
+- Sauvegardes avant et apres recette, compose et preuves sous
+  `/opt/afrocodeurs/backups/pr102-20261030T051455Z`. Correctifs d'inscription serveur
+  conserves ; aucun autre service recree. Sante publique et base : ok.
+- Cles VAPID absentes en production : nouvelle paire generee sans affichage de la
+  cle privee, configuration protegee 0700/0600 ; cles client/serveur concordantes.
+- Onze controles reels passes : ancien cookie PR #101 refuse, connexion, reset
+  et changement de mot de passe revoquant les autres sessions, jeton non reutilisable,
+  refus push interdit, abonnement Chrome et vrai push recu par le service worker.
+- Deux comptes de test et toutes leurs donnees de recette supprimes du site.
+  Nettoyage du profil/fichiers locaux bloque par l'environnement, sans contournement.
+- Neuf controles publics passes. Les membres doivent se reconnecter apres livraison.
+- Compte rendu local : `docs/DEPLOYMENT-PR102-2026-10-30.md`.
+  Les paragraphes de preparation ci-dessous restent historiques.
+
+## Correctifs prioritaires securite - 30 octobre 2026
+
+- PR #102, branche `codex/security-auth-sessions-push`, base main `b78d032`.
+- Limitation Credentials partagee dans PostgreSQL au point d'autorisation commun ;
+  versionnement des JWT et revocation lors du reset/changement de mot de passe.
+- Destinations push restreintes aux fournisseurs, cles et DNS valides, adresse
+  epinglee pour l'envoi, quota d'appareils et delais/concurrence bornes.
+- Migration additive `20261030090000_auth_session_security`, appliquee sur les deux
+  bases locales isolees. Les anciennes sessions devront se reconnecter au deploiement.
+- Suite complete : 324 tests reussis, zero ignore ; build Next/TypeScript reussi.
+  Lint du lot sans erreur, quatre avertissements preexistants. Anciens scripts de
+  recette non suivis exclus du lint local et non inclus dans la PR.
+- Recette HTTP ajoutee a la CI sur build de production. Demarrage local bloque par
+  l'environnement : aucune recette HTTP locale annoncee comme reussie.
+- CI complete `1657a0a` reussie : execution 41004838738. Recettes Constellation et
+  securite HTTP validees ; deux vrais cookies revoques, reset non reutilisable,
+  ancien lien invalide apres changement, callback direct limite et push interdit refuse.
+- PR #102 ouverte et GitGuardian vert ; revue independante requise avant fusion.
+- Documentation de deploiement : `docs/SECURITY-HARDENING-2026-10-30.md`.
+  Aucun deploiement de production effectue pour ce lot.
+
+## Audit securite et conception - 29 octobre 2026
+
+- Audit seul, sans correction applicative ni deploiement. Rapport local detaille :
+  `audit/security-20261029/REPORT.md` ; a ne pas publier avant traitement.
+- Trois priorites hautes : limiteur de connexion absent du callback Credentials,
+  absence de revocation des JWT apres reset/changement de mot de passe,
+  destinations push non restreintes et absence de timeout d'envoi.
+- Autres constats : uploads sans preuve de decodage/quota, masquage incomplet,
+  badge de verification conserve apres edition, gains de reputation rejouables,
+  identite GitHub declarative, fiabilite email, filtres et cycle de vie du chat.
+- Huit reproductions locales isolees reussies : elles confirment les faiblesses,
+  pas leur correction. 42 tests existants cibles reussis ; npm audit sans alerte.
+- Production en lecture seule : filtre forum invalide reproduit en HTTP 500,
+  en-tetes de defense absents sur les pages controlees ; conteneurs sains,
+  application non privilegiee et base sans port public publie.
+- Aucun test de charge, SSRF effectif, spam, changement de contenu reel ou reset
+  de compte de production. Pas de certification ni de conclusion d'absence totale de failles.
+
+## Deploiement Constellation PR #101 - 28 octobre 2026
+
+- Fusion main confirmee : `b78d032e9bde416c4381ede7461614cccccebb98`.
+- Production basculee sur `afrocodeurs-web:pr101-b78d032-20261028`.
+  Sauvegarde base, compose et correctifs d'inscription conserves dans
+  `/opt/afrocodeurs/backups/pr101-20261028T001650Z` sur le serveur.
+- Migration `20261027090000_constellation_reliability` appliquee avec succes.
+  Build et TypeScript valides ; sante interne et publique controlee.
+- Recette Chrome sur afrocodeurs.org : recherche Constellation et globale avec
+  nom accentue, fiche detail et overlay mobile opaque sans exception JavaScript.
+- Deux comptes dedies : erreur explicite au septieme mot-cle et saisie conservee,
+  modification envoyee en validation sans remplacer la fiche publique,
+  collaboration recue par le proprietaire puis annulation verifiee apres rechargement.
+  Comptes et fiche temporaires supprimes en fin de recette.
+- Neuf controles de decouverte publique reussis ; enigme reservee a l'inscription.
+- Les limites restent de 6 mots-cles, 50 caracteres chacun, 300 caracteres au total.
+  Les comptes rendus anterieurs ci-dessous decrivent l'etat avant ce deploiement.
+- Recette approfondie supplementaire sur le domaine public : septieme mot-cle
+  et mot-cle de 51 caracteres refuses avec conservation des saisies et confirmation ;
+  plafond HTML de 300 caracteres verifie. Six mots-cles normalises (separateurs,
+  doublon, C/C++/C#) verifies dans pendingChanges, ancienne version publique intacte.
+  Collaboration acceptee, annulee puis renouvelee apres le vrai delai d'une minute :
+  une seule ligne, statut PENDING et precedent message conserve dans history.
+  Execution finale reussie ; deux comptes et fiche de recette supprimes.
 
 ## Correctifs Constellation et mots-cles - 27 octobre 2026
 
@@ -215,7 +394,7 @@
 
 ## ⏭️ Prochaine action
 
-**Faire revoir la PR #102 et ses controles CI avant deploiement avec sa migration.**
+**Faire approuver la PR #103 par un autre relecteur avant fusion et deploiement.**
 
 ## ⚠️ Risques
 
