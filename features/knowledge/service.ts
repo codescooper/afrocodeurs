@@ -266,6 +266,22 @@ export async function updateOwnKnowledge(
 }
 
 /**
+ * Envoie en relecture un brouillon de son auteur, sans le modifier. Seule la
+ * version lue par l'auteur (`expectedUpdatedAt`) part en relecture, et le
+ * contenu doit respecter les règles de création.
+ */
+export async function submitOwnDraft(
+  authorId: string,
+  id: string,
+  opts: { expectedUpdatedAt: Date; origin?: AuditOrigin },
+): Promise<KnowledgeResult> {
+  const current = await db.knowledge.findUnique({ where: { id }, select: { authorId: true, status: true } });
+  if (!current || current.authorId !== authorId) return { ok: false, error: "Ressource introuvable." };
+  if (current.status !== "DRAFT") return { ok: false, error: "Seul un brouillon peut être soumis à validation." };
+  return updateOwnKnowledge(authorId, id, {}, { submit: true, ...opts });
+}
+
+/**
  * Publier ou refuser une ressource soumise (modérateurs). Avec
  * `expectedUpdatedAt`, la décision ne s'applique qu'à la version relue : une
  * modification de l'auteur entre la relecture et la décision la fait échouer.

@@ -44,6 +44,12 @@
 - Verifie le 06/12 : execution `20261206T051631Z` en `success`, `offsite: R2`. Archive telechargee depuis R2, empreinte conforme, dechiffree avec la cle serveur, sommes internes OK. Base AfroCodeurs restauree dans un conteneur jetable identique a la production : 268 membres (= production), 24 ressources, 39 migrations.
 - Reste : les archives `local_only` du 29/11 au 05/12 ne sont pas soumises a la rotation (environ 80 Mo chacune), a nettoyer plus tard. La restauration totale sans KVM4 repose sur la cle hors ligne du proprietaire, a conserver en lieu sur.
 
+## Soumettre un brouillon depuis sa page - 15 decembre 2026
+
+- Branche `feat/submit-draft-button` : bouton « Soumettre a validation » sur la page d'un brouillon (`/knowledge/<slug>`), visible par son auteur seulement. Meme regle que le formulaire de creation (`knowledge:create`, e-mail verifie) ; seule la version affichee part en relecture (`submitOwnDraft` dans `features/knowledge/service.ts`, audit dans la meme transaction). Message de confirmation apres l'envoi.
+- Verifie : 3 tests ajoutes, suite complete (512), lint cible, types. Recette navigateur en local (base jetable, Chrome) : l'auteur voit le bouton sur son brouillon, la soumission passe le statut a « En validation » avec message, le bouton disparait, le moderateur voit alors Publier/Rejeter ; un autre membre recoit 404 et un admin ne voit pas le bouton. Aucune migration.
+- Reste, avec feu vert du proprietaire : revue, fusion, deploiement. Une ressource refusee ne peut toujours pas etre resoumise depuis le site (seulement via le MCP).
+
 ## Veille IA & dev dans le digest - 8 decembre 2026
 
 - Branche `feat/veille-digest` (PR #126) : rubrique « L'essentiel IA & dev de la semaine », en tete du digest du lundi. Sources choisies par les administrateurs (`/admin/veille`, flux RSS/Atom https publics, lus par l'importeur protege `lib/member-feed.ts`), collecte quotidienne `/api/cron/watch-sync` (05:30 UTC, toutes les sources actives, 30 au maximum ; seuls les articles dates de moins de 7 jours entrent en file, rien n'est publie). Validation un par un par un moderateur, phrase d'impact facultative (20 a 280 caracteres si elle est donnee, sinon l'extrait du media est repris), refusee pour un article trop ancien. 8 actualites maximum par digest, avec lien vers l'article d'origine et lien « Voir toute la veille ». L'objet de l'e-mail cite la premiere actualite. Chaque actualite ne part qu'une fois (`digestedAt`) ; une approbation tardive part au digest suivant. Chaque decision et son audit sont dans une meme transaction.

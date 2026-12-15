@@ -24,6 +24,7 @@ import { SaveButton } from "@/features/bookmarks/save-button";
 import { isBookmarked } from "@/features/bookmarks/queries";
 import { ContentActions } from "@/features/content-management/content-actions";
 import { CoverEditor } from "@/features/knowledge/cover-field";
+import { SubmitDraftForm } from "@/features/knowledge/submit-draft-form";
 import { recordKnowledgeView } from "@/features/knowledge/service";
 import { promoteContentToFeedbackAction } from "@/features/product-feedback/actions";
 
@@ -33,10 +34,10 @@ export default async function KnowledgeDetailPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ moderation?: string }>;
+  searchParams: Promise<{ moderation?: string; soumission?: string }>;
 }) {
   const { slug } = await params;
-  const { moderation } = await searchParams;
+  const { moderation, soumission } = await searchParams;
   const session = await auth();
 
   const item = await db.knowledge.findUnique({
@@ -99,6 +100,14 @@ export default async function KnowledgeDetailPage({
       </div>
 
       <h1 className="mt-1 text-3xl font-bold tracking-tight">{item.title}</h1>
+      {isAuthor && item.status === "DRAFT" && (
+        <div className="mt-4"><SubmitDraftForm id={item.id} updatedAt={item.updatedAt.toISOString()} /></div>
+      )}
+      {isAuthor && item.status === "SUBMITTED" && soumission === "ok" && (
+        <p role="status" className="mt-4 rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm">
+          Ta ressource a été soumise à validation. Tu seras notifié de sa publication.
+        </p>
+      )}
       {item.coverImageUrl && (
         <div className="mt-4 overflow-hidden rounded-xl border border-border bg-muted/40">
           {/* Image entière sans recadrage : une affiche verticale reste lisible. */}
