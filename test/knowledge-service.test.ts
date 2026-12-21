@@ -24,7 +24,7 @@ vi.mock("@/features/audit/log", () => ({ recordAudit: mocks.audit }));
 vi.mock("@/features/notifications/notify", () => ({ notify: mocks.notify }));
 vi.mock("@/features/reputation/award", () => ({ award: mocks.award }));
 
-import { createKnowledge, moderateKnowledge, recordKnowledgeView, setKnowledgeCover, updateOwnKnowledge } from "@/features/knowledge/service";
+import { createKnowledge, moderateKnowledge, recordKnowledgeView, setKnowledgeCover, submitOwnDraft, updateOwnKnowledge } from "@/features/knowledge/service";
 
 const cover = "https://afrocodeurs.org/uploads/2026/12/0f8fad5b-d9cb-469f-a165-70867728950e.webp";
 
@@ -154,6 +154,40 @@ describe("knowledge service", () => {
     const result = await updateOwnKnowledge("author", "k1", { title: "Nouveau titre" }, { submit: false });
     expect(result.ok).toBe(false);
     expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it("submits the author's draft as read, without changing its content", async () => {
+    mocks.findUnique
+      .mockResolvedValueOnce({ authorId: "author", status: "DRAFT" })
+      .mockResolvedValueOnce(draft)
+      .mockResolvedValueOnce({ updatedAt: new Date() });
+    const result = await submitOwnDraft("author", "k1", { expectedUpdatedAt: readAt });
+    expect(result).toMatchObject({ ok: true, slug: "mon-article", status: "SUBMITTED" });
+    const call = mocks.updateMany.mock.calls[0][0];
+    expect(call.where).toMatchObject({ id: "k1", authorId: "author", updatedAt: readAt });
+    expect(call.data).toEqual({ status: "SUBMITTED", updatedAt: expect.any(Date) });
+    expect(mocks.audit).toHaveBeenCalledWith(
+      expect.objectContaining({ before: expect.objectContaining({ status: "DRAFT" }), after: expect.objectContaining({ status: "SUBMITTED" }) }),
+      tx,
+    );
+  });
+
+  it("refuses to submit someone else's draft or a resource that is not a draft", async () => {
+    mocks.findUnique.mockResolvedValueOnce({ authorId: "other", status: "DRAFT" });
+    expect((await submitOwnDraft("author", "k1", { expectedUpdatedAt: readAt })).ok).toBe(false);
+    for (const status of ["SUBMITTED", "REJECTED", "PUBLISHED"]) {
+      mocks.findUnique.mockResolvedValueOnce({ authorId: "author", status });
+      expect((await submitOwnDraft("author", "k1", { expectedUpdatedAt: readAt })).ok).toBe(false);
+    }
+    expect(mocks.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses to submit a draft that changed since the author read it, or that is too short", async () => {
+    mocks.findUnique.mockResolvedValueOnce({ authorId: "author", status: "DRAFT" }).mockResolvedValueOnce(draft);
+    expect((await submitOwnDraft("author", "k1", { expectedUpdatedAt: new Date("2026-12-02T09:00:00Z") })).ok).toBe(false);
+    mocks.findUnique.mockResolvedValueOnce({ authorId: "author", status: "DRAFT" }).mockResolvedValueOnce({ ...draft, content: "Trop court" });
+    expect((await submitOwnDraft("author", "k1", { expectedUpdatedAt: readAt })).ok).toBe(false);
+    expect(mocks.updateMany).not.toHaveBeenCalled();
   });
 
   it("only moderates submitted resources and rewards once", async () => {

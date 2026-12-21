@@ -10,12 +10,62 @@
 - Non verifie : types et lint en local (dependances non installees sur ce poste, la CI fait foi), connexion avec un vrai client OpenCode.
 - Prochaine action : apres fusion et deploiement, republier l'article guide MCP en base (via le MCP, avec feu vert du proprietaire) pour qu'il contienne la section OpenCode.
 
+## Passation vers un nouveau poste - 7 decembre 2026
+
+**Objectif.** AfroCodeurs (`https://afrocodeurs.org`) est la plateforme communautaire des developpeurs africains et afrodescendants : forum, ressources (knowledge), Atlas des solutions, Constellation (realisations), mentorat, messagerie, agenda, opportunites, et un serveur MCP pour brancher un assistant IA.
+
+**Etat reel au 07/12.**
+- `main` = `c725445` sur GitHub (`codescooper/afrocodeurs`). Production = image `afrocodeurs-web:main-3aebf91` (le code applicatif de `main` ; les commits suivants ne touchent que STATUS.md). Aucune PR ouverte de cette session.
+- Livre recemment : menu mobile complet (#122), outil MCP `site_overview` et correctif des vues (#119/#120), couverture des ressources, guide MCP publie.
+- Sauvegardes : tous les jours a 03:30 UTC (`awema-backup.timer`), archive chiffree avec `age` 1.4 en mode post-quantique hybride (cles `age1pq1…`, ML-KEM + X25519, en place depuis le 04/12 ; la remarque « non post-quantique » de la section du 4/12 est anterieure) gardee sur KVM4 et copiee sur Cloudflare R2 (`awema-sauvegardes/awema/daily/`, 90 jours). Restauration verifiee le 06/12.
+- Cle de dechiffrement hors serveur (pour relire R2 si KVM4 disparait) : rangee par le proprietaire dans **Bitwarden** (note securisee « Cle hors ligne sauvegardes Awema (age) ») ; fichier d'origine `Documents\cles-barafor\barafor-offline.agekey` sur l'ancien PC, a copier aussi sur une cle USB chiffree (BitLocker To Go, avec mot de passe) rangee hors du domicile : quiconque detient ce fichier peut dechiffrer les archives R2. Jamais dans Git ni sur le serveur.
+
+**Lancer en local sur un nouveau PC.**
+1. Prerequis : Git, Node.js 22 (`.nvmrc`), Docker Desktop (ou PostgreSQL 17 installe), `gh` connecte au compte GitHub.
+2. `git clone https://github.com/codescooper/afrocodeurs.git afrocodeurs` puis `cd afrocodeurs` et `npm install`.
+3. Base locale : `docker run -d --name afro-db -p 5432:5432 -e POSTGRES_USER=afrocodeurs -e POSTGRES_PASSWORD=afrocodeurs -e POSTGRES_DB=afrocodeurs postgres:17-alpine` (identifiants de dev seulement, ceux attendus par `.env.example`). Avec un PostgreSQL installe, creer le role et la base `afrocodeurs` equivalents.
+4. Copier `.env.example` en `.env`. Minimum : `DATABASE_URL` (la valeur d'exemple pointe sur la base ci-dessus), `AUTH_SECRET` (`openssl rand -base64 32`), `NEXTAUTH_URL=http://localhost:3000`. Le reste est optionnel en local (OAuth, VAPID, Meilisearch, S3, Turnstile, Resend, Sentry, Discord, `CRON_SECRET`) : sans valeur, la fonction est desactivee ou journalisee en console. Ne jamais reprendre les valeurs de production.
+5. `npx prisma migrate deploy` puis `node seed.mjs` (comptes de demo).
+6. `.\run.ps1 start` (http://localhost:3000). Controles avant PR : `npm run lint`, `npm test`, `node --test scripts/check-public-discovery.test.mjs`, `npm run build`. Sans `CONSTELLATION_TEST_DATABASE_URL` et `MENTORSHIP_TEST_DATABASE_URL` (bases `constellation_test` et `mentorship_test` migrees), `npm test` saute les suites d'integration PostgreSQL : la CI les execute (voir `.github/workflows/ci.yml`). `.\run.ps1 help` liste les commandes.
+7. Acces production : alias SSH `kvm4` (cle SSH personnelle a recreer ou copier sur le nouveau PC, hors Git). Deploiement, toujours avec le feu vert du proprietaire et un seul deploiement a la fois :
+   1. noter l'image en cours (`docker inspect awema-production-afro-web-1 --format '{{.Config.Image}}'`) ;
+   2. sauvegarde `/opt/afrocodeurs/backups/main-<sha>-<horodatage>` (`compose.json` + `pg_dump -Fc` verifie par `pg_restore -l`) ;
+   3. clone dans `/opt/afrocodeurs/main-<sha>-<horodatage>` et checkout du SHA ;
+   4. `docker build --target runner -t afrocodeurs-web:main-<sha> --build-arg NEXT_PUBLIC_VAPID_PUBLIC_KEY=...` (cle publique lue sur le serveur) ;
+   5. si la version contient une migration Prisma : l'appliquer d'abord (`prisma migrate deploy` contre la base de production), apres accord explicite ;
+   6. reverifier que l'image en cours est toujours celle notee en 1 (sinon s'arreter), puis remplacer le tag dans `/opt/awema-migration/production-ready/compose.json` ;
+   7. `docker compose -p awema-production -f /opt/awema-migration/production-ready/compose.json up -d --no-deps afro-web`, puis controles HTTP.
+
+**Hors Git, a copier a la main depuis l'ancien PC** (dossier `Documents\ChatGPT\Afrocodeurs\`) : `premier-agent-ia\` (kit « premier agent IA », 1,7 Mo) et son `premier-agent-ia.zip`, `publication-kit\` et `publication-kit-afrocodeurs.zip`, `vps-download-service\` et `vps-download-service.tar.gz`, `premier-agent-site.tar.gz`. Plus `Documents\cles-barafor\` (cle hors ligne).
+
+**Decisions en attente du proprietaire.**
+- Actions du bilan du 5/12 : relance du forum (question de la semaine), premier evenement de l'agenda, bandeau « Confirme ton e-mail » (70 membres sur 268 non verifies), sans envoi d'e-mail sans accord.
+- Nettoyage des archives `local_only` du 29/11 au 05/12 sur KVM4 (~80 Mo chacune).
+- Tester `site_overview` avec un nouveau jeton « Moderation » et revoquer l'ancien jeton MCP.
+- Points de lancement public toujours ouverts (domaine Resend, mentions legales) : voir « En cours / A faire » (liste revue le 07/12 ; les autres sections datees sont historiques).
+
 ## Copie hors serveur sur Cloudflare R2 - 6 decembre 2026
 
 - KVM1 est definitivement abandonne (plus d'acces depuis le 29/11). Nouvelle destination hors serveur : bucket Cloudflare R2 `awema-sauvegardes`, prefixe `awema/daily/`, suppression automatique apres 90 jours (offre gratuite, ~7 Go).
 - Sur KVM4 : `backup.py` n'appelle plus KVM1. Il envoie l'archive chiffree et son `.sha256` sur R2, puis verifie la taille et l'empreinte distantes. Il refuse l'envoi si la cle hors ligne du proprietaire n'est pas destinataire du chiffrement. La rotation locale accepte les recus `R2`. Client S3 sans dependance : `/opt/awema-ops/awema_s3.py`. Cles R2 : `/opt/awema-ops/keys/awema-r2.env` (root, 600), saisies par le proprietaire via `/opt/awema-ops/r2-setup.sh`. Jeton R2 limite a ce bucket (Object Read & Write). Copies : `*.before-r2-20261204T060723Z`.
 - Verifie le 06/12 : execution `20261206T051631Z` en `success`, `offsite: R2`. Archive telechargee depuis R2, empreinte conforme, dechiffree avec la cle serveur, sommes internes OK. Base AfroCodeurs restauree dans un conteneur jetable identique a la production : 268 membres (= production), 24 ressources, 39 migrations.
 - Reste : les archives `local_only` du 29/11 au 05/12 ne sont pas soumises a la rotation (environ 80 Mo chacune), a nettoyer plus tard. La restauration totale sans KVM4 repose sur la cle hors ligne du proprietaire, a conserver en lieu sur.
+
+## Soumettre un brouillon depuis sa page - 15 decembre 2026
+
+- Branche `feat/submit-draft-button` : bouton « Soumettre a validation » sur la page d'un brouillon (`/knowledge/<slug>`), visible par son auteur seulement. Meme regle que le formulaire de creation (`knowledge:create`, e-mail verifie) ; seule la version affichee part en relecture (`submitOwnDraft` dans `features/knowledge/service.ts`, audit dans la meme transaction). Message de confirmation apres l'envoi.
+- Verifie : 3 tests ajoutes, suite complete (512), lint cible, types. Recette navigateur en local (base jetable, Chrome) : l'auteur voit le bouton sur son brouillon, la soumission passe le statut a « En validation » avec message, le bouton disparait, le moderateur voit alors Publier/Rejeter ; un autre membre recoit 404 et un admin ne voit pas le bouton. Aucune migration.
+- Reste, avec feu vert du proprietaire : revue, fusion, deploiement. Une ressource refusee ne peut toujours pas etre resoumise depuis le site (seulement via le MCP).
+
+## Veille IA & dev dans le digest - 8 decembre 2026
+
+- Branche `feat/veille-digest` (PR #126) : rubrique « L'essentiel IA & dev de la semaine », en tete du digest du lundi. Sources choisies par les administrateurs (`/admin/veille`, flux RSS/Atom https publics, lus par l'importeur protege `lib/member-feed.ts`), collecte quotidienne `/api/cron/watch-sync` (05:30 UTC, toutes les sources actives, 30 au maximum ; seuls les articles dates de moins de 7 jours entrent en file, rien n'est publie). Validation un par un par un moderateur, phrase d'impact facultative (20 a 280 caracteres si elle est donnee, sinon l'extrait du media est repris), refusee pour un article trop ancien. 8 actualites maximum par digest, avec lien vers l'article d'origine et lien « Voir toute la veille ». L'objet de l'e-mail cite la premiere actualite. Chaque actualite ne part qu'une fois (`digestedAt`) ; une approbation tardive part au digest suivant. Chaque decision et son audit sont dans une meme transaction.
+- Page publique `/veille` (60 dernieres actualites approuvees, ajoutee au plan du site) : 404 tant que la veille est desactivee.
+- Administration : apercu de la rubrique et de l'objet tels qu'ils partiront, phrase modifiable et retrait possible tant que l'actualite n'est pas envoyee, bouton « Collecter maintenant » (admins, 10 minutes minimum entre deux collectes).
+- Desactivee par defaut : `WATCH_ENABLED=true` active la collecte planifiee, la rubrique et la page publique. Migrations additives `20261208090000_watch_digest` (tables `WatchSource`, `WatchItem`, enum `WatchItemStatus`, deux valeurs `EntityType`) et `20261208120000_watch_seed_sources` (5 sources verifiees ajoutees EN PAUSE : Google AI, Hugging Face, Rest of World, TechCrunch Africa, Disrupt Africa ; un admin les active).
+- Verifie en local apres ajustements (base jetable, build de production, `WATCH_ENABLED=true`) : migrations + 5 sources en pause, collecte reelle (13 articles ; Rest of World en echec ce jour-la), approbation avec et sans phrase, apercu et objet dans l'admin, retrait, delai entre collectes, digest envoye une seule fois avec la rubrique en tete, `/veille` et plan du site. 20 tests veille, suite complete (510), lint, types.
+- Flux illisibles par l'importeur le 08/12 : TechCabal, Techpoint Africa (403), GitHub Blog (redirection), OpenAI News.
+- Reste, avec feu vert du proprietaire : fusion, migration en production, deploiement, activation des sources, puis `WATCH_ENABLED=true`. Une fois activee, une semaine avec seulement des actualites de veille envoie quand meme le digest.
 
 ## Menu mobile - 5 decembre 2026
 
@@ -320,11 +370,11 @@
 - [ ] Configurer un domaine d'envoi et le vérifier dans Resend ; aucun domaine n'est actuellement enregistré et `EMAIL_FROM` utilise `resend.dev`.
 - [ ] Tester en production la réception de l'email d'inscription, de vérification et de réinitialisation avec une adresse externe.
 - [ ] Renseigner l'identité/statut/adresse de l'éditeur, le directeur de publication et le droit applicable dans les pages légales.
-- [ ] Confirmer que `contact@`, `privacy@`, `abuse@` et `conduct@` routent vers de vraies boîtes ; `afrocodeurs.org` ne résout pas actuellement en DNS.
+- [ ] Confirmer que `contact@`, `privacy@`, `abuse@` et `conduct@` routent vers de vraies boîtes (le domaine `afrocodeurs.org` resout et sert la production).
 - [ ] Confirmer la rotation des clés Resend et Turnstile précédemment exposées ; seule la rotation de `CRON_SECRET` est vérifiée ici.
 - [ ] Configurer VAPID et tester Web Push de bout en bout si cette fonction doit faire partie du lancement.
 - [ ] Configurer un stockage objet S3 avant de promouvoir l'upload de médias en production.
-- [ ] Activer Sentry avant le lancement public, ou formaliser la surveillance des logs Railway comme solution temporaire.
+- [ ] Activer Sentry avant le lancement public, ou formaliser la surveillance des journaux Docker sur KVM4 comme solution temporaire.
 
 ## ⏭️ Prochaine action
 
@@ -334,7 +384,7 @@
 
 - Sans domaine Resend vérifié, les emails transactionnels ne sont pas livrables à tous : inscription, vérification et récupération de compte sont dégradées.
 - Les mentions légales restent incomplètes tant que l'identité de l'éditeur et du directeur de publication n'est pas fournie.
-- Le stockage média local est éphémère sur Railway sans S3 ; Web Push, Sentry et OAuth sont inactifs faute de configuration.
+- Les médias televerses sont sur le disque de KVM4 (inclus dans la sauvegarde quotidienne), pas sur un stockage objet ; Web Push, Sentry et OAuth sont inactifs faute de configuration.
 
 ## 🚦 Verdict de lancement
 
@@ -342,4 +392,4 @@
 
 ## 🧱 Stack & structure
 
-Next.js 16.2.7 (App Router) + React 19, Auth.js v5, Prisma 7/PostgreSQL, Vitest, Railway et GitHub Actions. Architecture modulaire `features/<domaine>/`, Server Actions protégées par les gardes centralisées de `lib/guard.ts`.
+Next.js 16.4.6 (App Router) + React 19, Auth.js v5, Prisma 7/PostgreSQL, Vitest, Docker sur le VPS KVM4 (Traefik/Coolify) et GitHub Actions ; sauvegardes chiffrees copiees sur Cloudflare R2. Architecture modulaire `features/<domaine>/`, Server Actions protégées par les gardes centralisées de `lib/guard.ts`.

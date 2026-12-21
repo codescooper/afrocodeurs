@@ -8,7 +8,7 @@ import { guard } from "@/lib/guard";
 import { awardVote } from "@/features/reputation/award";
 import { communityIdForMember } from "@/features/communities/posting";
 import { hasRank } from "@/lib/permissions";
-import { createKnowledge, moderateKnowledge, setKnowledgeCover } from "@/features/knowledge/service";
+import { createKnowledge, moderateKnowledge, setKnowledgeCover, submitOwnDraft } from "@/features/knowledge/service";
 
 export type KnowledgeFormState = { error?: string; createdSlug?: string } | undefined;
 
@@ -46,6 +46,31 @@ export async function createKnowledgeAction(
     { submit: formData.get("intent") === "submit", communityId },
   );
   return result.ok ? { createdSlug: result.slug } : { error: result.error };
+}
+
+export type SubmitDraftState = { error?: string } | undefined;
+
+/** Soumission à validation d'un brouillon depuis sa page, par son auteur. */
+export async function submitKnowledgeDraftAction(
+  _prev: SubmitDraftState,
+  formData: FormData,
+): Promise<SubmitDraftState> {
+  const g = await guard({
+    permission: "knowledge:create",
+    verified: true,
+    messages: { forbidden: "Réservé aux contributeurs." },
+  });
+  if (!g.ok) return { error: g.error };
+
+  const id = formData.get("id");
+  const version = formData.get("updatedAt");
+  if (typeof id !== "string" || typeof version !== "string") return { error: "Requête invalide." };
+  const expectedUpdatedAt = new Date(version);
+  if (Number.isNaN(expectedUpdatedAt.getTime())) return { error: "Requête invalide." };
+
+  const result = await submitOwnDraft(g.user.id, id, { expectedUpdatedAt });
+  if (!result.ok) return { error: result.error };
+  redirect(`/knowledge/${result.slug}?soumission=ok`);
 }
 
 /** Booster une ressource publiée — un seul boost par membre, retirable. */

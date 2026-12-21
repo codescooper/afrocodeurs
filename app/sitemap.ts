@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 
 import { db } from "@/lib/db";
 import { siteUrl } from "@/lib/seo";
+import { watchEnabled } from "@/features/watch/service";
 
 // Généré à l'exécution (interroge la base) — jamais prérendu au build.
 export const dynamic = "force-dynamic";
@@ -26,6 +27,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/events",
     "/challenges",
     "/updates",
+    // La veille n'existe publiquement qu'une fois activée.
+    ...(watchEnabled() ? ["/veille"] : []),
     "/compensation",
     "/contact",
     "/confidentialite",

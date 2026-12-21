@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { CookieBanner } from "@/components/layout/cookie-banner";
+import { InviteBanner } from "@/components/layout/invite-banner";
 import { ThemeScript } from "@/components/layout/theme-script";
 import { ChatDock } from "@/features/messaging/chat-dock";
 import { FeedbackWidget } from "@/features/product-feedback/feedback-widget";
@@ -70,6 +71,7 @@ export default function RootLayout({
         <ThemeScript />
       </head>
       <body className="min-h-full flex flex-col">
+        <InviteBanner />
         {children}
         <FeedbackWidget />
         <ChatDock />
