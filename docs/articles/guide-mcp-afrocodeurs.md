@@ -96,6 +96,30 @@ Claude Desktop passe par le petit relais `mcp-remote` (Node.js requis). Dans `cl
 
 Redémarre l'application, puis vérifie que le serveur `afrocodeurs` apparaît dans la liste des outils.
 
+### OpenCode
+
+Dans `opencode.jsonc` (à la racine de ton projet, ou dans ta configuration globale pour tous tes dossiers) :
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "afrocodeurs": {
+        "type": "remote",
+        "url": "https://afrocodeurs.org/api/mcp",
+        "oauth": false,
+        "headers": { "Authorization": "Bearer afc_TON_JETON" }
+      }
+    }
+  }
+}
+```
+
+`"oauth": false` est indispensable : sans lui, OpenCode tente une connexion OAuth que le serveur AfroCodeurs ne propose pas. Pour ne pas écrire le jeton dans le fichier, remplace la valeur par `"Bearer {env:AFROCODEURS_TOKEN}"` et définis la variable d'environnement `AFROCODEURS_TOKEN`. Vérifie ensuite avec `opencode mcp list`.
+
+> Les anciennes versions d'OpenCode placent le serveur directement sous `"mcp"` (sans `"servers"`). En cas d'erreur de configuration, mets OpenCode à jour.
+
 ## Étape 3 — Essayer
 
 Quelques demandes pour commencer :

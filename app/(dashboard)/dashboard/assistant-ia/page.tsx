@@ -59,6 +59,24 @@ export default async function AssistantIaPage() {
     null,
     2,
   );
+  // OpenCode : serveur distant sous mcp.servers ; oauth: false car l'accès se fait par jeton Bearer.
+  const opencode = JSON.stringify(
+    {
+      $schema: "https://opencode.ai/config.json",
+      mcp: {
+        servers: {
+          afrocodeurs: {
+            type: "remote",
+            url: endpoint,
+            oauth: false,
+            headers: { Authorization: "Bearer afc_TON_JETON" },
+          },
+        },
+      },
+    },
+    null,
+    2,
+  );
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 p-6">
@@ -66,7 +84,7 @@ export default async function AssistantIaPage() {
         <p className="text-sm text-muted-foreground">AFROCODEURS · MCP</p>
         <h1 className="text-3xl font-bold">Mon assistant IA</h1>
         <p>
-          Connecte Claude, Cursor, VS Code ou tout client compatible MCP à AfroCodeurs : ton assistant peut chercher dans
+          Connecte Claude, Cursor, VS Code, OpenCode ou tout client compatible MCP à AfroCodeurs : ton assistant peut chercher dans
           les ressources, l’Atlas, les opportunités et les événements, et — si tu le lui permets — rédiger tes articles.
         </p>
         <p className="text-sm text-muted-foreground">
@@ -126,6 +144,14 @@ export default async function AssistantIaPage() {
         <div className="space-y-2">
           <h3 className="font-semibold">Claude Desktop (<code>claude_desktop_config.json</code>, via mcp-remote)</h3>
           <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm"><code>{desktop}</code></pre>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-semibold">OpenCode (<code>opencode.jsonc</code>)</h3>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm"><code>{opencode}</code></pre>
+          <p className="text-sm text-muted-foreground">
+            Pour ne pas écrire le jeton dans le fichier, mets <code>{"Bearer {env:AFROCODEURS_TOKEN}"}</code> et définis la
+            variable d’environnement <code>AFROCODEURS_TOKEN</code>. Vérifie ensuite avec <code>opencode mcp list</code>.
+          </p>
         </div>
         <p className="text-sm text-muted-foreground">
           Essaie ensuite : « Cherche sur AfroCodeurs des ressources sur Flutter » ou « Rédige un brouillon d’article sur mon
