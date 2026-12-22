@@ -8,7 +8,8 @@
 - Signalement : la page `/dashboard/assistant-ia` ne donnait pas de configuration pour OpenCode.
 - Branche `feat/mcp-opencode` : bloc OpenCode sur la page, section dans `docs/articles/guide-mcp-afrocodeurs.md`, mention dans `docs/features/mcp-server.md`. Format OpenCode v2 (doc officielle lue le 21/12) : `opencode.jsonc` -> `mcp.servers.afrocodeurs`, `type: "remote"`, `url`, `headers.Authorization`, et `oauth: false` obligatoire (le serveur n'offre pas d'OAuth).
 - Non verifie : types et lint en local (dependances non installees sur ce poste, la CI fait foi), connexion avec un vrai client OpenCode.
-- Prochaine action : apres fusion et deploiement, republier l'article guide MCP en base (via le MCP, avec feu vert du proprietaire) pour qu'il contienne la section OpenCode.
+- Fait le 22/12 (feu vert du proprietaire) : article guide `branche-ton-assistant-ia-sur-afrocodeurs-avec-mcp` mis a jour directement en base de production (ni le MCP ni le site ne permettent de modifier une ressource publiee). Seule la section OpenCode est ajoutee ; page publique verifiee. Sauvegarde prealable : `/opt/afrocodeurs/backups/guide-opencode-20261222T063153Z/afrocodeurs.dump` (pg_dump -Fc, 69 tables relues par pg_restore -l).
+- Prochaine action : publier l'annonce « Nouveaute » OpenCode depuis `/admin` (compte administrateur requis ; elle notifie tous les membres).
 
 ## Passation vers un nouveau poste - 7 decembre 2026
 
