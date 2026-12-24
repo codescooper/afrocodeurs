@@ -77,6 +77,24 @@ export default async function AssistantIaPage() {
     null,
     2,
   );
+  // VS Code (Copilot) : fichier .mcp.json, type "http" obligatoire ; le jeton vient d'une variable d'environnement.
+  const vscode = JSON.stringify(
+    {
+      mcpServers: {
+        afrocodeurs: { type: "http", url: endpoint, headers: { Authorization: "Bearer ${AFROCODEURS_TOKEN}" } },
+      },
+    },
+    null,
+    2,
+  );
+  // Codex CLI : le jeton est lu dans la variable nommée par bearer_token_env_var (sans le mot « Bearer »).
+  const codex = `[mcp_servers.afrocodeurs]\nurl = "${endpoint}"\nbearer_token_env_var = "AFROCODEURS_TOKEN"`;
+  // Gemini CLI : httpUrl = Streamable HTTP (url désigne SSE).
+  const gemini = JSON.stringify(
+    { mcpServers: { afrocodeurs: { httpUrl: endpoint, headers: { Authorization: "Bearer afc_TON_JETON" } } } },
+    null,
+    2,
+  );
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 p-6">
@@ -84,7 +102,7 @@ export default async function AssistantIaPage() {
         <p className="text-sm text-muted-foreground">AFROCODEURS · MCP</p>
         <h1 className="text-3xl font-bold">Mon assistant IA</h1>
         <p>
-          Connecte Claude, Cursor, VS Code, OpenCode ou tout client compatible MCP à AfroCodeurs : ton assistant peut chercher dans
+          Connecte Claude, Cursor, VS Code, OpenCode, Codex, Gemini CLI ou tout client compatible MCP à AfroCodeurs : ton assistant peut chercher dans
           les ressources, l’Atlas, les opportunités et les événements, et — si tu le lui permets — rédiger tes articles.
         </p>
         <p className="text-sm text-muted-foreground">
@@ -138,8 +156,16 @@ export default async function AssistantIaPage() {
           <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm"><code>{claudeCode}</code></pre>
         </div>
         <div className="space-y-2">
-          <h3 className="font-semibold">Cursor (<code>.cursor/mcp.json</code>) ou VS Code</h3>
+          <h3 className="font-semibold">Cursor (<code>.cursor/mcp.json</code>)</h3>
           <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm"><code>{cursor}</code></pre>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-semibold">VS Code avec Copilot (<code>.mcp.json</code> à la racine du projet)</h3>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm"><code>{vscode}</code></pre>
+          <p className="text-sm text-muted-foreground">
+            Le jeton est lu dans la variable d’environnement <code>AFROCODEURS_TOKEN</code> (valeur :{" "}
+            <code>afc_TON_JETON</code>), pour ne pas l’écrire dans un fichier partagé.
+          </p>
         </div>
         <div className="space-y-2">
           <h3 className="font-semibold">Claude Desktop (<code>claude_desktop_config.json</code>, via mcp-remote)</h3>
@@ -151,6 +177,21 @@ export default async function AssistantIaPage() {
           <p className="text-sm text-muted-foreground">
             Pour ne pas écrire le jeton dans le fichier, mets <code>{"Bearer {env:AFROCODEURS_TOKEN}"}</code> et définis la
             variable d’environnement <code>AFROCODEURS_TOKEN</code>. Vérifie ensuite avec <code>opencode mcp list</code>.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-semibold">Codex CLI (<code>~/.codex/config.toml</code>)</h3>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm"><code>{codex}</code></pre>
+          <p className="text-sm text-muted-foreground">
+            Définis la variable d’environnement <code>AFROCODEURS_TOKEN</code> avec ton jeton seul (<code>afc_…</code>, sans
+            « Bearer ») : Codex l’envoie lui-même dans l’en-tête <code>Authorization</code>.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-semibold">Gemini CLI (<code>~/.gemini/settings.json</code>)</h3>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-sm"><code>{gemini}</code></pre>
+          <p className="text-sm text-muted-foreground">
+            Utilise bien <code>httpUrl</code> : chez Gemini CLI, <code>url</code> désigne l’ancien transport SSE.
           </p>
         </div>
         <p className="text-sm text-muted-foreground">

@@ -62,9 +62,9 @@ claude mcp add -s user --transport http afrocodeurs https://afrocodeurs.org/api/
 
 `-s user` rend le serveur disponible dans tous tes dossiers ; sans cette option, il ne marche que dans le dossier où tu as lancé la commande. Vérifie ensuite la connexion avec `claude mcp get afrocodeurs` (« Connected ») et ouvre une nouvelle session pour que les outils apparaissent.
 
-### Cursor ou VS Code
+### Cursor
 
-Dans `.cursor/mcp.json` (ou la configuration MCP de VS Code) :
+Dans `.cursor/mcp.json` :
 
 ```json
 {
@@ -76,6 +76,24 @@ Dans `.cursor/mcp.json` (ou la configuration MCP de VS Code) :
   }
 }
 ```
+
+### VS Code (Copilot)
+
+VS Code n'utilise pas le même format que Cursor : il faut `"type": "http"`. Dans un fichier `.mcp.json` à la racine de ton projet :
+
+```json
+{
+  "mcpServers": {
+    "afrocodeurs": {
+      "type": "http",
+      "url": "https://afrocodeurs.org/api/mcp",
+      "headers": { "Authorization": "Bearer ${AFROCODEURS_TOKEN}" }
+    }
+  }
+}
+```
+
+Le jeton est lu dans la variable d'environnement `AFROCODEURS_TOKEN` (valeur : `afc_TON_JETON`) : ne l'écris pas en clair dans un fichier que tu partages.
 
 ### Claude Desktop
 
@@ -119,6 +137,35 @@ Dans `opencode.jsonc` (à la racine de ton projet, ou dans ta configuration glob
 `"oauth": false` est indispensable : sans lui, OpenCode tente une connexion OAuth que le serveur AfroCodeurs ne propose pas. Pour ne pas écrire le jeton dans le fichier, remplace la valeur par `"Bearer {env:AFROCODEURS_TOKEN}"` et définis la variable d'environnement `AFROCODEURS_TOKEN`. Vérifie ensuite avec `opencode mcp list`.
 
 > Les anciennes versions d'OpenCode placent le serveur directement sous `"mcp"` (sans `"servers"`). En cas d'erreur de configuration, mets OpenCode à jour.
+
+### Codex CLI
+
+Dans `~/.codex/config.toml` :
+
+```toml
+[mcp_servers.afrocodeurs]
+url = "https://afrocodeurs.org/api/mcp"
+bearer_token_env_var = "AFROCODEURS_TOKEN"
+```
+
+Définis ensuite la variable d'environnement `AFROCODEURS_TOKEN` avec ton jeton seul (`afc_…`, sans « Bearer ») : Codex l'envoie lui-même dans l'en-tête `Authorization`.
+
+### Gemini CLI
+
+Dans `~/.gemini/settings.json` (ou `.gemini/settings.json` dans ton projet) :
+
+```json
+{
+  "mcpServers": {
+    "afrocodeurs": {
+      "httpUrl": "https://afrocodeurs.org/api/mcp",
+      "headers": { "Authorization": "Bearer afc_TON_JETON" }
+    }
+  }
+}
+```
+
+Utilise bien `httpUrl` : chez Gemini CLI, `url` désigne l'ancien transport SSE.
 
 ## Étape 3 — Essayer
 
