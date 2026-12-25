@@ -1,6 +1,6 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-12-24**
+**Dernière MAJ : 2026-12-25**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
 
 ## Connecteur OpenCode pour le MCP - 21 decembre 2026
@@ -10,7 +10,7 @@
 - Non verifie : types et lint en local (dependances non installees sur ce poste, la CI fait foi), connexion avec un vrai client OpenCode.
 - Fait le 22/12 (feu vert du proprietaire) : article guide `branche-ton-assistant-ia-sur-afrocodeurs-avec-mcp` mis a jour directement en base de production (ni le MCP ni le site ne permettent de modifier une ressource publiee). Seule la section OpenCode est ajoutee ; page publique verifiee. Sauvegarde prealable : `/opt/afrocodeurs/backups/guide-opencode-20261222T063153Z/afrocodeurs.dump` (pg_dump -Fc, 69 tables relues par pg_restore -l).
 - 24/12, meme branche : VS Code corrige (il ne lit pas `mcpServers` sans `"type": "http"` ; format `.mcp.json` recommande, `.vscode/mcp.json` annonce comme retire en fevrier 2027), ajout de Codex CLI (`~/.codex/config.toml`, `bearer_token_env_var`) et Gemini CLI (`~/.gemini/settings.json`, `httpUrl` + `headers`), sur la page et dans le guide. Formats lus dans les docs officielles le 24/12. Windsurf ecarte : sa doc redirige vers « Devin Local » sans chemin de configuration verifiable.
-- Reste : l'article guide en base n'a pas encore ces trois sections (meme procedure que le 22/12, avec accord).
+- Fait le 25/12 (feu vert du proprietaire) : article guide en base mis a jour avec ces trois sections (meme procedure que le 22/12, essai a blanc puis validation), page publique verifiee. Sauvegarde prealable : `/opt/afrocodeurs/backups/guide-clients-20261225T042228Z/afrocodeurs.dump` (69 tables relues).
 - Prochaine action : publier l'annonce « Nouveaute » depuis `/admin` (compte administrateur requis ; elle notifie tous les membres), elargie a OpenCode, Codex CLI, Gemini CLI et au correctif VS Code.
 
 ## Passation vers un nouveau poste - 7 decembre 2026
