@@ -1,6 +1,6 @@
 # Serveur MCP AfroCodeurs
 
-Permet à chaque membre de brancher son assistant IA (Claude Code, Claude Desktop, Cursor, VS Code…) sur la plateforme.
+Permet à chaque membre de brancher son assistant IA (Claude Code, Claude Desktop, Cursor, VS Code, OpenCode, Codex CLI, Gemini CLI…) sur la plateforme.
 
 ## Architecture
 
