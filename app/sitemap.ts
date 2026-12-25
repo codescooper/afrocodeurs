@@ -1,3 +1,4 @@
+import { NIVEAUX_OFFERTS } from "@/features/racine/levels";
 import type { MetadataRoute } from "next";
 
 import { db } from "@/lib/db";
@@ -26,6 +27,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/opportunities",
     "/events",
     "/challenges",
+    "/challenges/dernier-kilometre",
+    "/challenges/racine",
+    ...NIVEAUX_OFFERTS.map((item) => `/challenges/racine/${item.id}`),
     "/updates",
     // La veille n'existe publiquement qu'une fois activée.
     ...(watchEnabled() ? ["/veille"] : []),
@@ -39,7 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url: `${base}${path}`,
   }));
 
-  const [problems, knowledge, solutions, questions, communities, projects, events, ventures, mentors, challenges, opportunities] =
+  const [problems, knowledge, solutions, questions, communities, projects, events, ventures, mentors, challenges, rootChallenges, opportunities] =
     await Promise.all([
       db.problem.findMany({ where: { status: { not: "ARCHIVED" } }, select: { slug: true, updatedAt: true }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 2000 }),
       db.knowledge.findMany({
@@ -55,12 +59,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       db.communityVenture.findMany({ where: { status: "PUBLISHED" }, select: { slug: true, updatedAt: true }, take: 2000 }),
       db.mentorshipOffer.findMany({ where: { active: true, suspendedAt: null, mentor: { emailVerified: { not: null } } }, select: { id: true, updatedAt: true }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 2000 }),
       db.challenge.findMany({ where: { status: { in: ["PUBLISHED", "CLOSED"] } }, select: { slug: true, updatedAt: true }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 2000 }),
+      db.rootChallenge.findMany({ where: { status: "PUBLISHED" }, select: { slug: true, updatedAt: true }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 2000 }),
       db.opportunity.findMany({ where: { status: "ACTIVE" }, select: { slug: true, updatedAt: true }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 2000 }),
     ]);
 
   const dynamicRoutes: MetadataRoute.Sitemap = [
     ...opportunities.map((opportunity) => ({ url: `${base}/opportunities/${opportunity.slug}`, lastModified: opportunity.updatedAt })),
     ...mentors.map((mentor) => ({ url: `${base}/mentorship/${mentor.id}`, lastModified: mentor.updatedAt })),
+    ...rootChallenges.map((challenge) => ({ url: `${base}/challenges/racine/${challenge.slug}`, lastModified: challenge.updatedAt })),
     ...challenges.map((challenge) => ({ url: `${base}/challenges/${challenge.slug}`, lastModified: challenge.updatedAt })),
     ...ventures.map((venture) => ({ url: `${base}/constellation/${venture.slug}`, lastModified: venture.updatedAt })),
     ...problems.map((p) => ({

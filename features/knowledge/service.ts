@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { orNull, uniqueSlug } from "@/lib/utils";
 import { invalidMessage } from "@/lib/guard";
+import { isTheme } from "@/lib/themes";
 import { knowledgeSchema } from "@/lib/validators";
 import { notify } from "@/features/notifications/notify";
 import { award } from "@/features/reputation/award";
@@ -27,7 +28,7 @@ export type KnowledgeResult =
 type AuditOrigin = { via?: "web" | "mcp"; tokenId?: string };
 
 const EDITABLE_FIELDS = [
-  "title", "summary", "content", "type", "language", "level", "externalUrl", "coverImageUrl", "provider", "durationMinutes", "isFree",
+  "title", "summary", "content", "type", "language", "level", "theme", "externalUrl", "coverImageUrl", "provider", "durationMinutes", "isFree",
 ] as const;
 const SLUG_ATTEMPTS = 3;
 
@@ -124,6 +125,7 @@ export async function createKnowledge(
             type: d.type,
             language: d.language,
             level: orNull(d.level),
+            theme: orNull(d.theme),
             externalUrl: orNull(d.externalUrl),
             coverImageUrl: orNull(d.coverImageUrl),
             provider: orNull(d.provider),
@@ -186,7 +188,7 @@ export async function updateOwnKnowledge(
     where: { id },
     select: {
       authorId: true, status: true, slug: true, updatedAt: true, title: true, summary: true, content: true, type: true,
-      language: true, level: true, externalUrl: true, provider: true, durationMinutes: true, isFree: true,
+      language: true, level: true, theme: true, externalUrl: true, provider: true, durationMinutes: true, isFree: true,
     },
   });
   if (!existing || existing.authorId !== authorId) return { ok: false, error: "Ressource introuvable." };
@@ -205,6 +207,7 @@ export async function updateOwnKnowledge(
     type: existing.type,
     language: existing.language,
     level: existing.level ?? undefined,
+    theme: isTheme(existing.theme) ? existing.theme : undefined,
     // Un lien déjà enregistré n'est revalidé que s'il est modifié (anciennes règles plus souples).
     externalUrl: "",
     coverImageUrl: "",
@@ -226,6 +229,7 @@ export async function updateOwnKnowledge(
     type: d.type,
     language: d.language,
     level: orNull(d.level),
+    theme: orNull(d.theme),
     externalUrl: orNull(d.externalUrl),
     coverImageUrl: orNull(d.coverImageUrl),
     provider: orNull(d.provider),

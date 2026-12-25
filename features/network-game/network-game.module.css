@@ -1,0 +1,22 @@
+.board { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; overflow: hidden; border-radius: var(--radius); background: #4b4334; touch-action: manipulation; }
+.cell { position: relative; aspect-ratio: 1; min-width: 0; color: #17130a; cursor: pointer; }
+.cell:hover { filter: brightness(1.08); }
+.cell:focus-visible { z-index: 2; outline: 3px solid #111; outline-offset: -3px; box-shadow: inset 0 0 0 5px #fff; }
+.plaine { background: #e4c98f; }
+.foret { background: radial-gradient(circle at 22% 76%, #4d763f 0 12%, transparent 13%), radial-gradient(circle at 78% 26%, #4d763f 0 12%, transparent 13%), #7fa96c; }
+.marais { background: repeating-linear-gradient(0deg, transparent 0 7px, #5f918e 7px 8px), #83b3b0; }
+.roche { background: linear-gradient(135deg, transparent 60%, #9a8575 60% 72%, transparent 72%), #b29d8d; }
+.storm::before { content: ""; position: absolute; inset: 0; background: rgb(29 36 64 / 0.45); }
+.open::after { content: ""; position: absolute; inset: 2px; border: 2px dashed #111; border-radius: 6px; opacity: 0.6; }
+.price { position: absolute; right: 3px; bottom: 1px; font-size: clamp(0.65rem, 2.5vw, 0.8rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+.storm .price { color: #fff; }
+.struck { animation: flash 0.7s ease-out; }
+@keyframes flash { 0%, 40% { background: #fff; filter: brightness(2); } 100% { filter: none; } }
+.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.village { position: absolute; display: grid; place-items: center; width: 12.5%; height: 12.5%; pointer-events: none; }
+.village span { display: grid; place-items: center; width: 80%; height: 62%; border: 2px solid #111; border-radius: 8px 8px 4px 4px; background: #fff; color: #111; font-size: clamp(0.66rem, 2.8vw, 0.9rem); font-weight: 700; }
+.village .linked { background: #f5b800; }
+.swatch { display: inline-block; width: 1.125rem; height: 1.125rem; margin-right: 0.4rem; border-radius: 4px; vertical-align: -3px; }
+.layout { display: grid; gap: 1.25rem; align-items: start; }
+@media (min-width: 860px) { .layout { grid-template-columns: clamp(340px, calc(100vh - 400px), 560px) 1fr; } }
+@media (prefers-reduced-motion: reduce) { .struck { animation: none; } }

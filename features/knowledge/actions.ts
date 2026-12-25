@@ -37,6 +37,7 @@ export async function createKnowledgeAction(
       type: formData.get("type"),
       language: formData.get("language") || "fr",
       level: formData.get("level") || undefined,
+      theme: formData.get("theme") || undefined,
       externalUrl: formData.get("externalUrl") || "",
       coverImageUrl: formData.get("coverImageUrl") || "",
       provider: formData.get("provider") || undefined,

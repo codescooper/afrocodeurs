@@ -21,8 +21,7 @@ it("protects every editable action form from implicit resets", () => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const file = join(directory, entry.name);
       if (entry.isDirectory()) { scan(file); continue; }
-      // A terminal command is deliberately cleared after execution, unlike a draft.
-      if (!file.endsWith(".tsx") || file.endsWith("pixel-terminal-game.tsx")) continue;
+      if (!file.endsWith(".tsx")) continue;
       const text = readFileSync(file, "utf8");
       if (!text.includes("<form")) continue;
       const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

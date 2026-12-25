@@ -34,8 +34,8 @@ export const REPUTATION_ACTION_LABELS: Record<ReputationAction, string> = {
   RELATION_ADDED: "Relier deux contenus utiles",
   PROJECT_CREATED: "Référencer un projet",
   TASK_COMPLETED: "Terminer une tâche de projet",
-  CHALLENGE_CREATED: "Créer une énigme validée",
-  CHALLENGE_SOLVED: "Résoudre une énigme",
+  CHALLENGE_CREATED: "Créer un défi validé",
+  CHALLENGE_SOLVED: "Réussir un défi",
 };
 
 /** Points gagnés (ou perdus) par l'auteur d'un contenu pour chaque upvote reçu. */
