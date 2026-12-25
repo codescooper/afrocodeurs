@@ -4,6 +4,7 @@ import { ActionForm } from "@/components/shared/action-form";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { ThemeSelect } from "@/features/themes/theme-select";
 import { createKnowledgeAction } from "./actions";
 import { CoverField } from "./cover-field";
 import {
@@ -108,6 +109,8 @@ export function KnowledgeForm({ community, defaultType = "ARTICLE" }: { communit
           className={inputClass}
         />
       </label>
+
+      <ThemeSelect className={inputClass} />
 
       <CoverField />
 

@@ -9,26 +9,36 @@ import { moderateKnowledgeAction } from "@/features/knowledge/actions";
 import { KNOWLEDGE_TYPE_LABELS } from "@/features/knowledge/constants";
 import { REPORT_REASON_LABELS } from "@/features/admin/constants";
 import { moderateChallengeAction } from "@/features/challenges/actions";
-import { CHALLENGE_DIFFICULTY_LABELS } from "@/features/challenges/constants";
+import { ScheduleForm } from "@/features/challenges/schedule-form";
+import { CHALLENGE_DIFFICULTY_LABELS, CHALLENGE_STATUS_LABELS } from "@/features/challenges/constants";
+import { moderateRootChallengeAction } from "@/features/racine/actions";
+import { clean } from "@/features/racine/engine";
+import { RootReviewForm } from "@/features/racine/review-form";
 import { createPlatformUpdateAction } from "@/features/updates/actions";
 
 export const metadata = { title: "Administration" };
 
 /** Panneau d'administration : validation, signalements, utilisateurs (Sprint 8). */
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ defi?: string }> }) {
+  const { defi } = await searchParams;
   const session = await auth();
   const isAdmin = can(session?.user?.role, "user:manage");
 
-  const [pending, pendingChallenges, reports, userCount, newsletterCount, recentUpdates] = await Promise.all([
+  const [pending, pendingChallenges, pendingRoot, reports, userCount, newsletterCount, recentUpdates] = await Promise.all([
     db.knowledge.findMany({
       where: { status: "SUBMITTED" },
       orderBy: { createdAt: "asc" },
       include: { author: { select: { username: true, name: true } } },
     }),
     db.challenge.findMany({
-      where: { status: { in: ["SUBMITTED", "TESTING"] } },
+      where: { status: { in: ["SUBMITTED", "TESTING", "SCHEDULED"] } },
       orderBy: { createdAt: "asc" },
       include: { author: { select: { username: true, name: true } } },
+    }),
+    db.rootChallenge.findMany({
+      where: { status: "SUBMITTED" },
+      orderBy: { updatedAt: "asc" },
+      select: { id: true, slug: true, title: true, level: true, record: true, data: true, author: { select: { username: true, name: true } } },
     }),
     db.report.findMany({
       where: { status: "OPEN" },
@@ -51,7 +61,7 @@ export default async function AdminPage() {
         {[
           ["Membres", userCount],
           ["À valider", pending.length],
-          ["Énigmes", pendingChallenges.length],
+          ["Défis", pendingChallenges.length + pendingRoot.length],
           ["Signalements", reports.length],
           ["Newsletter", newsletterCount],
         ].map(([label, value]) => (
@@ -136,7 +146,23 @@ export default async function AdminPage() {
 
       <section>
         <h2 className="text-lg font-semibold">Énigmes à valider</h2>
-        {pendingChallenges.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Aucune énigme en attente.</p> : <ul className="mt-4 flex flex-col gap-2">{pendingChallenges.map((challenge) => <li key={challenge.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border px-4 py-3"><span className="flex flex-col"><Link href={`/challenges/${challenge.slug}`} className="font-medium hover:underline">{challenge.title}</Link><span className="text-xs text-muted-foreground">{CHALLENGE_DIFFICULTY_LABELS[challenge.difficulty]} · par {challenge.author.name ?? `@${challenge.author.username}`}</span></span><span className="flex flex-wrap gap-2"><form action={moderateChallengeAction}><input type="hidden" name="id" value={challenge.id} /><input type="hidden" name="decision" value="testing" /><Button type="submit" size="sm" variant="outline">Mettre en test</Button></form><form action={moderateChallengeAction}><input type="hidden" name="id" value={challenge.id} /><input type="hidden" name="decision" value="publish" /><Button type="submit" size="sm">Publier 7 jours</Button></form><form action={moderateChallengeAction}><input type="hidden" name="id" value={challenge.id} /><input type="hidden" name="decision" value="reject" /><Button type="submit" size="sm" variant="destructive">Rejeter</Button></form></span></li>)}</ul>}
+        {defi === "date-invalide" && <p role="alert" className="mt-2 text-sm text-destructive">Énigme non programmée : choisissez une date à venir.</p>}
+        {pendingChallenges.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Aucune énigme en attente.</p> : <ul className="mt-4 flex flex-col gap-2">{pendingChallenges.map((challenge) => <li key={challenge.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border px-4 py-3"><span className="flex flex-col"><Link href={`/challenges/${challenge.slug}`} className="font-medium hover:underline">{challenge.title}</Link><span className="text-xs text-muted-foreground">{CHALLENGE_DIFFICULTY_LABELS[challenge.difficulty]} · {CHALLENGE_STATUS_LABELS[challenge.status]}{challenge.status === "SCHEDULED" && challenge.publishAt ? ` pour le ${challenge.publishAt.toLocaleString("fr-FR", { timeZone: "Africa/Abidjan", dateStyle: "medium", timeStyle: "short" })}` : ""} · par {challenge.author.name ?? `@${challenge.author.username}`}</span></span><span className="flex flex-wrap gap-2"><form action={moderateChallengeAction}><input type="hidden" name="id" value={challenge.id} /><input type="hidden" name="decision" value="testing" /><Button type="submit" size="sm" variant="outline">Mettre en test</Button></form><form action={moderateChallengeAction}><input type="hidden" name="id" value={challenge.id} /><input type="hidden" name="decision" value="publish" /><Button type="submit" size="sm">Publier 7 jours</Button></form><ScheduleForm id={challenge.id} /><form action={moderateChallengeAction}><input type="hidden" name="id" value={challenge.id} /><input type="hidden" name="decision" value="reject" /><Button type="submit" size="sm" variant="destructive">Rejeter</Button></form></span></li>)}</ul>}
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold">Défis « Racine » à valider</h2>
+        {pendingRoot.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Aucun défi en attente.</p> : <ul className="mt-4 flex flex-col gap-2">{pendingRoot.map((challenge) => {
+          const content = clean(challenge.data);
+          return <li key={challenge.id} className="flex flex-col gap-3 rounded-md border border-border px-4 py-3">
+            <span className="flex flex-col"><Link href={`/challenges/racine/${challenge.slug}`} className="font-medium hover:underline">{challenge.title}</Link><span className="text-xs text-muted-foreground">{challenge.level} · gagné par son auteur en {challenge.record} commandes · par {challenge.author.name ?? `@${challenge.author.username}`}</span></span>
+            <details className="text-sm"><summary className="cursor-pointer">Lire tout le contenu, solution comprise</summary><pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-xs">{JSON.stringify(content, null, 2).replaceAll("\\n", "\n")}</pre></details>
+            <div className="flex flex-wrap items-start gap-2">
+              <form action={moderateRootChallengeAction}><input type="hidden" name="id" value={challenge.id} /><input type="hidden" name="decision" value="publish" /><Button type="submit" size="sm">Publier</Button></form>
+              <RootReviewForm id={challenge.id} decision="reject" label="Renvoyer à l’auteur" />
+            </div>
+          </li>;
+        })}</ul>}
       </section>
 
       <section>

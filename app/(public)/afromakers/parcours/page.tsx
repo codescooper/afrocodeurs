@@ -21,8 +21,7 @@ const ACTION_LINKS: Partial<Record<ReputationAction, string>> = {
   PROBLEM_PROPOSED: "/explorer/new",
   SOLUTION_ADDED: "/explorer",
   PROJECT_CREATED: "/projects/new",
-  CHALLENGE_CREATED: "/challenges/new",
-  CHALLENGE_SOLVED: "/challenges",
+  CHALLENGE_SOLVED: "/challenges/dernier-kilometre",
 };
 
 export default async function AfroMakerJourneyPage() {
@@ -65,7 +64,7 @@ export default async function AfroMakerJourneyPage() {
       <section className="mt-12">
         <div className="flex items-center gap-2"><Target className="size-5 text-primary" /><h2 className="text-2xl font-bold">Comment progresser</h2></div>
         <p className="mt-2 text-sm text-muted-foreground">La participation fait vivre les échanges. La contribution crée des ressources durables pour toute la communauté.</p>
-        <div className="mt-5 grid gap-3 md:grid-cols-2">{(Object.entries(REPUTATION_POINTS) as Array<[ReputationAction, (typeof REPUTATION_POINTS)[ReputationAction]]>).map(([action, definition]) => { const href = ACTION_LINKS[action]; return <div key={action} className="flex items-center justify-between gap-4 rounded-xl border border-border p-4"><div><p className="font-medium">{REPUTATION_ACTION_LABELS[action]}</p><p className="text-xs text-muted-foreground">{definition.dimension === "PARTICIPATION" ? "Participation" : "Contribution"}</p></div><div className="flex items-center gap-3"><strong className="whitespace-nowrap text-primary">+{definition.points} pts</strong>{href && <Link href={href} aria-label={`Commencer : ${REPUTATION_ACTION_LABELS[action]}`} className="rounded-full p-1 hover:bg-muted"><ArrowRight className="size-4" /></Link>}</div></div>; })}</div>
+        <div className="mt-5 grid gap-3 md:grid-cols-2">{(Object.entries(REPUTATION_POINTS) as Array<[ReputationAction, (typeof REPUTATION_POINTS)[ReputationAction]]>).filter(([action]) => action !== "CHALLENGE_CREATED").map(([action, definition]) => { const href = ACTION_LINKS[action]; return <div key={action} className="flex items-center justify-between gap-4 rounded-xl border border-border p-4"><div><p className="font-medium">{REPUTATION_ACTION_LABELS[action]}</p><p className="text-xs text-muted-foreground">{definition.dimension === "PARTICIPATION" ? "Participation" : "Contribution"}</p></div><div className="flex items-center gap-3"><strong className="whitespace-nowrap text-primary">+{definition.points} pts</strong>{href && <Link href={href} aria-label={`Commencer : ${REPUTATION_ACTION_LABELS[action]}`} className="rounded-full p-1 hover:bg-muted"><ArrowRight className="size-4" /></Link>}</div></div>; })}</div>
         <p className="mt-4 rounded-lg bg-muted/50 p-4 text-sm"><strong>Contenu apprécié :</strong> chaque vote positif reçu rapporte {UPVOTE_POINTS} points à son auteur. Si le vote est retiré, ces points le sont également.</p>
       </section>
     </div>

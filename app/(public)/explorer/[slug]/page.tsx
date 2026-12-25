@@ -13,6 +13,8 @@ import {
   getProblemRelations,
 } from "@/features/relations/queries";
 import { unlinkFromProblemAction } from "@/features/relations/actions";
+import { ThemeForm } from "@/features/themes/theme-form";
+import { ThemeLinks } from "@/features/themes/theme-links";
 import { LinkForm } from "@/features/relations/link-form";
 import { ReportForm } from "@/features/admin/report-form";
 import { SaveButton } from "@/features/bookmarks/save-button";
@@ -139,6 +141,8 @@ export default async function ProblemDetailPage({
       <div className="mt-6 whitespace-pre-wrap text-sm leading-relaxed">
         {problem.description}
       </div>
+      <ThemeLinks theme={problem.theme} current="problems" />
+      {(isAuthor || isStaff) && <ThemeForm entityType="PROBLEM" entityId={problem.id} theme={problem.theme} />}
       {(isAuthor || isStaff) && <div className="mt-4"><ContentActions entityType="PROBLEM" entityId={problem.id} title={problem.title} body={problem.description} returnPath={`/explorer/${problem.slug}`} /></div>}
       {isStaff && <form action={promoteContentToFeedbackAction} className="mt-2"><input type="hidden" name="sourceType" value="PROBLEM"/><input type="hidden" name="sourceId" value={problem.id}/><input type="hidden" name="sourceUrl" value={`/explorer/${problem.slug}`}/><input type="hidden" name="title" value={problem.title}/><input type="hidden" name="description" value={problem.description}/><button className="text-xs font-medium text-accent underline">Transformer en demande produit</button></form>}
 

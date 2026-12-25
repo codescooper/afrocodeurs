@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { isTheme, themeLabel } from "@/lib/themes";
 import { buttonVariants } from "@/components/ui/button";
 import { PROBLEM_STATUS_LABELS } from "@/features/problems/constants";
 import { HubTemplate } from "@/components/templates/hub-template";
@@ -18,31 +19,33 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return publicMetadata(paginatedPath("/explorer", page), "Problèmes à résoudre en Afrique", "Explore les problèmes partagés par les membres et contribue à des solutions concrètes adaptées aux réalités africaines.");
 }
 
-/** Problem Hub — liste des problèmes du continent (Sprint 3), filtrable par secteur. */
+/** Problem Hub — liste des problèmes du continent (Sprint 3), filtrable par thème. */
 export default async function ExplorerPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sector?: string }>;
+  searchParams: Promise<{ sector?: string; theme?: string }>;
 }) {
-  const { sector } = await searchParams;
-  const [session, problems, sectorCounts] = await Promise.all([
+  const { sector, theme: requestedTheme } = await searchParams;
+  const theme = isTheme(requestedTheme) ? requestedTheme : undefined;
+  const [session, problems, themeCounts] = await Promise.all([
     auth(),
     db.problem.findMany({
-      where: sector ? { sector } : undefined,
+      where: { ...(sector ? { sector } : {}), ...(theme ? { theme } : {}) },
       orderBy: { createdAt: "desc" },
       include: { createdBy: { select: { username: true, name: true } }, community: { select: { name: true, slug: true } } },
     }),
     db.problem.groupBy({
-      by: ["sector"],
-      _count: { sector: true },
-      orderBy: { sector: "asc" },
+      by: ["theme"],
+      where: { theme: { not: null } },
+      _count: { theme: true },
+      orderBy: { theme: "asc" },
     }),
   ]);
 
   return (
     <HubTemplate
       title="Problem Hub"
-      description="Explorez les problèmes du continent par secteur, pays et niveau d'impact."
+      description="Explorez les problèmes du continent par thème, pays et niveau d'impact."
       rail={<SuggestionsRail />}
       action={
         session?.user ? (
@@ -52,25 +55,25 @@ export default async function ExplorerPage({
         ) : undefined
       }
     >
-      {sectorCounts.length > 0 && (
+      {themeCounts.length > 0 && (
         <div className="mb-6">
           <FilterPills
             baseHref="/explorer"
-            paramName="sector"
-            active={sector}
-            options={sectorCounts.map((s) => ({
-              label: s.sector,
-              value: s.sector,
-              count: s._count.sector,
-            }))}
+            paramName="theme"
+            active={theme}
+            options={themeCounts.flatMap((t) => isTheme(t.theme) ? [{
+              label: themeLabel(t.theme)!,
+              value: t.theme,
+              count: t._count.theme,
+            }] : [])}
           />
         </div>
       )}
 
       {problems.length === 0 ? (
         <EmptyState>
-          {sector
-            ? "Aucun problème dans ce secteur pour l'instant."
+          {sector || theme
+            ? "Aucun problème dans cette catégorie pour l'instant."
             : "Aucun problème pour le moment. Proposez le premier !"}
         </EmptyState>
       ) : (
@@ -80,7 +83,7 @@ export default async function ExplorerPage({
               key={problem.id}
               href={`/explorer/${problem.slug}`}
               icon={sectorIcon(problem.sector)}
-              eyebrow={problem.sector}
+              eyebrow={themeLabel(problem.theme) ?? problem.sector}
               badge={`${PROBLEM_STATUS_LABELS[problem.status]}${problem.community ? ` · ${problem.community.name}` : ""}`}
               title={problem.title}
               description={problem.summary ?? undefined}

@@ -3,7 +3,9 @@
 import { ActionForm } from "@/components/shared/action-form";
 import { useActionState } from "react";
 
+import { ThemeSelect } from "@/features/themes/theme-select";
 import { createProblemAction } from "./actions";
+import { PROBLEM_SECTORS } from "./constants";
 import { Button } from "@/components/ui/button";
 
 const inputClass =
@@ -57,16 +59,15 @@ export function ProblemForm({ community }: { community?: { id: string; name: str
         />
       </label>
 
+      <ThemeSelect className={inputClass} />
+
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm font-medium">
           Secteur
-          <input
-            name="sector"
-            type="text"
-            required
-            placeholder="Santé, Agriculture, Éducation…"
-            className={inputClass}
-          />
+          <select name="sector" required defaultValue="" className={inputClass}>
+            <option value="">Choisir un secteur</option>
+            {PROBLEM_SECTORS.map((sector) => <option key={sector} value={sector}>{sector}</option>)}
+          </select>
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium">
           Pays concernés (séparés par des virgules)
