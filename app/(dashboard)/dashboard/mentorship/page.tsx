@@ -2,6 +2,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { memberSelect } from "@/features/mentorship/queries";
+import { ThemeSelect } from "@/features/themes/theme-select";
 import { MentorshipForm } from "@/features/mentorship/action-form";
 import { canTransition, STATUS_LABELS } from "@/features/mentorship/validators";
 import { ReportForm } from "@/features/admin/report-form";
@@ -29,6 +30,7 @@ export default async function MyMentorshipPage({ searchParams }: { searchParams:
       <MentorshipForm fields={{ command: "offer" }} label={offer ? "Enregistrer mon offre" : "Proposer mon aide"}>
         <label className="flex flex-col gap-1 text-sm">Titre<input className={input} name="title" required minLength={5} maxLength={100} defaultValue={offer?.title} /></label>
         <label className="flex flex-col gap-1 text-sm">Ce que je peux accompagner<textarea className={input} name="description" required minLength={40} maxLength={2000} rows={4} defaultValue={offer?.description} /></label>
+        <ThemeSelect className={input} defaultValue={offer?.theme} />
         <div className="grid gap-3 sm:grid-cols-2"><label className="flex flex-col gap-1 text-sm">Sujets (séparés par des virgules)<input className={input} name="topics" required maxLength={240} defaultValue={offer?.topics.join(", ")} /></label><label className="flex flex-col gap-1 text-sm">Langues (séparées par des virgules)<input className={input} name="languages" required maxLength={240} defaultValue={offer?.languages.join(", ")} /></label></div>
         <label className="flex flex-col gap-1 text-sm">Créneaux et fuseau horaire<input className={input} name="availability" required minLength={5} maxLength={160} defaultValue={offer?.availability} /></label>
         <label className="flex flex-col gap-1 text-sm">Nombre de suivis simultanés<input className={`${input} w-24`} name="capacity" type="number" min={1} max={5} required defaultValue={offer?.capacity ?? 2} /></label>

@@ -21,7 +21,7 @@ export async function runMentorship(db: PrismaClient, userId: string, command: M
     try {
       await db.$transaction(async (tx) => {
         if (command.command === "offer") {
-          const data = { title: command.title, description: command.description, topics: command.topics, languages: command.languages, availability: command.availability, capacity: command.capacity, active: command.active };
+          const data = { title: command.title, description: command.description, theme: command.theme || null, topics: command.topics, languages: command.languages, availability: command.availability, capacity: command.capacity, active: command.active };
           const accepted = await tx.mentorshipRequest.count({ where: { offer: { mentorId: userId }, status: "ACCEPTED" } });
           if (data.capacity < accepted) fail("La capacité ne peut pas être inférieure aux suivis en cours.");
           await tx.mentorshipOffer.upsert({ where: { mentorId: userId }, create: { ...data, mentorId: userId }, update: data });

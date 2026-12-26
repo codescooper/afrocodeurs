@@ -1,7 +1,39 @@
 # STATUS — AfroCodeurs
 
-**Dernière MAJ : 2026-12-07**
+**Dernière MAJ : 2026-12-25**
 > La production n'est plus sur Railway : elle tourne sur le VPS KVM4 (projet compose `awema-production`, `/opt/awema-migration/production-ready`, Traefik/Coolify). L'URL Railway renvoie 404. Les mentions Railway plus bas sont historiques.
+
+## Racine, les defis en ligne de commande crees par les membres - 25 decembre 2026
+
+- Accord du proprietaire (25/12). Branche `feat/defis-themes`, PR ouverte, non deployee.
+- **Jeu** : `/challenges/racine`, code dans `features/racine/`. Un serveur est un baobab ; chaque commande Linux (simulee, jamais executee) coute de la seve. 3 defis d'initiation dans le depot public, donc sans reputation.
+- **Atelier** : `/challenges/racine/atelier`. Brouillon, essai gagne par l'auteur, solution rejouee sur 20 autres tirages, proposition, relecture dans `/admin` (publier ou renvoyer avec explication), notification. Modifier un defi annule sa preuve. La moderation peut retirer un defi publie depuis sa page.
+- **Reputation** : 25 points a l'auteur a la premiere publication ; 10 points au joueur a sa premiere reussite, jamais sur son propre defi.
+- **Secrets** : `RootGame.state` et `RootChallenge.data` ne sortent pas du serveur, sauf `data` pour l'auteur et la moderation ; le joueur ne recoit que `viewOf` et la sortie de ses commandes. Calcul, taille des fichiers et cadence sont bornes.
+- **Migration** additive `20261225090000_racine`, a appliquer AVANT le code, apres les deux du 24/12.
+- Verifie en local le 25/12 : 44 migrations sur PGlite, 568 tests reussis et 34 sautes, types, lint (0 erreur), compilation, parcours complet en navigateur (creation, essai, proposition, publication, partie d'un autre membre, classement, format telephone). Non verifie : PostgreSQL de production, vrai telephone, vrais joueurs, aide reelle d'une IA. Pas de musique dans cette version.
+- Ecart anterieur vu au passage : les cles etrangeres de `MemberSource` et `MemberUpdate` et un defaut de `BrandSettings` different entre migrations et schema (sans lien avec cette branche).
+- Prochaine action : relire la PR de `feat/defis-themes` et decider de sa fusion (sauvegarde puis migrations avant le code).
+
+## Dernier Kilometre, le nouveau jeu des Defis - 24 decembre 2026
+
+- Accord du proprietaire (24/12) : le jeu remplace les enigmes. Branche `feat/defis-themes`, PR ouverte, non deployee.
+- **Jeu** : `/challenges/dernier-kilometre`, code dans `features/network-game/`. Relier 9 villages en 7 jours (cable, drone, blindage, orages). Score en % de celui du Griot, adversaire automatique sur la meme carte. Saison par semaine (lundi 00:00 UTC), 3 regles en rotation, 3 parties classees par semaine (la meilleure compte), entrainement illimite. 60 % du Griot rapporte la reputation « Reussir un defi » une fois par semaine.
+- **Secrets** : l'etat complet (`NetworkGame.state` : prix, orages a venir, score du Griot) ne sort jamais du serveur ; seul `viewOf` est envoye. Tirage `crypto.randomInt`, sans graine. Chaque coup porte un numero de version : un coup rejoue est refuse.
+- **Retire** : aventure « terminal » (solution lisible dans le depot public) et creation de nouvelles enigmes (`/challenges/new` redirige). Les enigmes existantes, leurs points et leur moderation restent.
+- **Migration** `20261224120000_network_game`, a appliquer AVANT le code, apres `20261224090000_common_themes` : cree la table `NetworkGame` et efface les anciens `completionCode` en clair (irreversible, sauvegarde avant).
+- Verifie en local le 24/12 : les 43 migrations sur une base PostgreSQL embarquee (PGlite), 535 tests reussis et 34 sautes, compilation, parties completes en navigateur (ordinateur, telephone, sombre), limite de 3 parties, classement, triple clic, coup rejoue. Non verifie : PostgreSQL de production, joueurs reels, aide reelle d'une IA. Sur PGlite sous charge, une erreur 500 des notifications puis un arret de la base (sitemap en 500) ont ete vus ; le sitemap contient bien la page du jeu avec une seule connexion. Cause probable : limites de PGlite, a confirmer sur un vrai PostgreSQL (CI).
+
+## Themes communs et correctifs des Defis - 24 decembre 2026
+
+- Origine : proposition de restructuration d'un membre (23/12), confrontee au site et au code.
+- Branche `feat/defis-themes` (base `main` a9cbb80), non deployee.
+- **Themes** : liste unique dans `lib/themes.ts` (9 themes), champ facultatif `theme` sur Problem, Knowledge, Challenge et MentorshipOffer. Filtres `?theme=` sur /explorer, /knowledge, /mentorship et /challenges ; liens « Sur le meme theme » entre les fiches ; classement des fiches existantes par l'auteur ou un moderateur. Le secteur d'un probleme se choisit maintenant dans une liste.
+- **Defis** : edition (`/challenges/<slug>/edit`) par l'auteur (brouillon, rejete) et par la moderation (jusqu'a la cloture), nouvelle soumission apres rejet, programmation depuis `/admin` (heure d'Abidjan), plusieurs defis ouverts en meme temps, nombre reel de resolutions affiche.
+- **Cron** : `/api/cron/challenges` n'etait appele par aucun planificateur du depot ; ajoute a `.github/workflows/cron.yml` (chaque heure, actif seulement une fois sur `main`).
+- Migration additive a appliquer AVANT le deploiement du code : `20261224090000_common_themes`.
+- Verifie en local le 24/12 : types, lint (0 erreur), compilation, migration conforme au schema, 521 tests reussis. Deux tests de la banniere cookies echouent sous Node 26 et passent avec `NODE_OPTIONS=--no-experimental-webstorage` (sans lien avec cette branche). 34 tests sautes, dont ceux qui demandent PostgreSQL. Non verifie : migration sur une vraie base et parcours en navigateur.
+- Reste ouvert : classer les fiches existantes apres deploiement ; affichage des replays ; liste des bugs constates par ce membre a obtenir.
 
 ## Passation vers un nouveau poste - 7 decembre 2026
 

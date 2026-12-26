@@ -24,6 +24,8 @@ import { SaveButton } from "@/features/bookmarks/save-button";
 import { isBookmarked } from "@/features/bookmarks/queries";
 import { ContentActions } from "@/features/content-management/content-actions";
 import { CoverEditor } from "@/features/knowledge/cover-field";
+import { ThemeForm } from "@/features/themes/theme-form";
+import { ThemeLinks } from "@/features/themes/theme-links";
 import { SubmitDraftForm } from "@/features/knowledge/submit-draft-form";
 import { recordKnowledgeView } from "@/features/knowledge/service";
 import { promoteContentToFeedbackAction } from "@/features/product-feedback/actions";
@@ -187,6 +189,8 @@ export default async function KnowledgeDetailPage({
       <article className="mt-6">
         <Markdown>{item.content}</Markdown>
       </article>
+      <ThemeLinks theme={item.theme} current="knowledge" />
+      {(isAuthor || isStaff) && <ThemeForm entityType="KNOWLEDGE" entityId={item.id} theme={item.theme} />}
       {(isAuthor || isStaff) && <div className="mt-4"><CoverEditor id={item.id} updatedAt={item.updatedAt.toISOString()} current={item.coverImageUrl} /></div>}
       {(isAuthor || isStaff) && <div className="mt-4"><ContentActions entityType="KNOWLEDGE" entityId={item.id} title={item.title} body={item.content} returnPath={`/knowledge/${item.slug}`} /></div>}
       {isStaff && <form action={promoteContentToFeedbackAction} className="mt-2"><input type="hidden" name="sourceType" value="KNOWLEDGE"/><input type="hidden" name="sourceId" value={item.id}/><input type="hidden" name="sourceUrl" value={`/knowledge/${item.slug}`}/><input type="hidden" name="title" value={item.title}/><input type="hidden" name="description" value={item.summary ?? item.content.slice(0, 2000)}/><button className="text-xs font-medium text-accent underline">Transformer en demande produit</button></form>}

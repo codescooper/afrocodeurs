@@ -6,6 +6,7 @@ import type { KnowledgeType } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { can } from "@/lib/permissions";
+import { isTheme, THEMES } from "@/lib/themes";
 import { buttonVariants } from "@/components/ui/button";
 import { excerpt, readingTimeMinutes } from "@/lib/markdown";
 import {
@@ -30,7 +31,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function KnowledgePage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; level?: string; access?: string }>;
+  searchParams: Promise<{ type?: string; level?: string; access?: string; theme?: string }>;
 }) {
   const query = await searchParams;
   const type = KNOWLEDGE_TYPES.includes(query.type as KnowledgeType)
@@ -44,6 +45,7 @@ export default async function KnowledgePage({
   const access = query.access === "free" || query.access === "paid"
     ? query.access
     : undefined;
+  const theme = isTheme(query.theme) ? query.theme : undefined;
   const session = await auth();
   const canCreate = can(session?.user?.role, "knowledge:create");
 
@@ -53,6 +55,7 @@ export default async function KnowledgePage({
         status: "PUBLISHED",
         ...(type ? { type } : {}),
         ...(level ? { level } : {}),
+        ...(theme ? { theme } : {}),
         ...(access ? { isFree: access === "free" } : {}),
       },
       orderBy: { publishedAt: "desc" },
@@ -111,6 +114,13 @@ export default async function KnowledgePage({
       <form className="mb-6 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-muted/20 p-4">
         {type && <input type="hidden" name="type" value={type} />}
         <label className="flex min-w-40 flex-col gap-1 text-xs font-medium">
+          Thème
+          <select name="theme" defaultValue={theme ?? ""} className="h-9 rounded-md border border-border bg-background px-3 text-sm">
+            <option value="">Tous les thèmes</option>
+            {Object.entries(THEMES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="flex min-w-40 flex-col gap-1 text-xs font-medium">
           Niveau
           <select name="level" defaultValue={level ?? ""} className="h-9 rounded-md border border-border bg-background px-3 text-sm">
             <option value="">Tous les niveaux</option>
@@ -126,13 +136,13 @@ export default async function KnowledgePage({
           </select>
         </label>
         <button type="submit" className={buttonVariants({ size: "sm", variant: "outline" })}>Filtrer</button>
-        {(level || access) && <Link href={type ? `/knowledge?type=${type}` : "/knowledge"} className="pb-2 text-xs underline">Réinitialiser</Link>}
+        {(level || access || theme) && <Link href={type ? `/knowledge?type=${type}` : "/knowledge"} className="pb-2 text-xs underline">Réinitialiser</Link>}
       </form>
 
       {items.length === 0 ? (
         <EmptyState>
-          {type
-            ? "Aucune ressource de ce type pour l'instant."
+          {type || level || access || theme
+            ? "Aucune ressource ne correspond à ces filtres pour l'instant."
             : "Aucune ressource publiée pour le moment."}
         </EmptyState>
       ) : (

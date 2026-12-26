@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { themeField } from "@/lib/themes";
+
 /** Schémas Zod partagés (validation côté serveur — cf. SDD §15). */
 
 export const usernameSchema = z
@@ -55,6 +57,7 @@ export const problemSchema = z.object({
     .string()
     .min(20, "Décrivez le problème (20 caractères minimum)"),
   sector: z.string().min(2, "Indiquez un secteur").max(80),
+  theme: themeField,
   countries: z.array(z.string()).default([]),
   impactLevel: z.coerce.number().int().min(1).max(5).default(1),
   difficultyLevel: z.coerce.number().int().min(1).max(5).default(1),
@@ -83,6 +86,7 @@ export const knowledgeSchema = z.object({
   ]),
   language: z.string().min(2).max(10).default("fr"),
   level: z.string().max(40).optional(),
+  theme: themeField,
   externalUrl: z
     .union([
       z.literal(""),
@@ -103,13 +107,16 @@ export const challengeSchema = z.object({
   story: z.string().max(1000).optional(),
   instructions: z.string().min(20, "Expliquez l’énigme en 20 caractères minimum"),
   difficulty: z.enum(["INITIATE", "EXPLORER", "HACKER", "MASTER", "LEGENDARY"]),
-  mode: z.enum(["CLASSIC", "PIXEL_TERMINAL"]).default("CLASSIC"),
+  theme: themeField,
   answer: z.string().min(1, "Indiquez la réponse attendue").max(200),
   solutionExplanation: z.string().min(20, "Expliquez la solution en 20 caractères minimum"),
   hint1: z.string().max(500).optional(),
   hint2: z.string().max(500).optional(),
   hint3: z.string().max(500).optional(),
 });
+
+/** En modification, une réponse vide conserve la réponse enregistrée. */
+export const challengeUpdateSchema = challengeSchema.extend({ answer: z.string().max(200).optional() });
 
 export const challengeAnswerSchema = z.object({
   answer: z.string().min(1, "Entrez une réponse").max(200),

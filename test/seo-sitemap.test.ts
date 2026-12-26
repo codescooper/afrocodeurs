@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const queries = vi.hoisted(() => Object.fromEntries(["problem", "knowledge", "solution", "question", "community", "project", "event", "communityVenture", "mentorshipOffer", "challenge", "opportunity"].map(name => [name, { findMany: vi.fn() }])));
+const queries = vi.hoisted(() => Object.fromEntries(["problem", "knowledge", "solution", "question", "community", "project", "event", "communityVenture", "mentorshipOffer", "challenge", "rootChallenge", "opportunity"].map(name => [name, { findMany: vi.fn() }])));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: queries }));
 import sitemap from "../app/sitemap";
@@ -17,6 +17,8 @@ it("includes discoverable public hubs and only safe entity fields", async () => 
   expect(queries.communityVenture.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: "PUBLISHED" }, select: { slug: true, updatedAt: true } }));
   expect(queries.mentorshipOffer.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { active: true, suspendedAt: null, mentor: { emailVerified: { not: null } } } }));
   expect(queries.challenge.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: { in: ["PUBLISHED", "CLOSED"] } } }));
+  expect(queries.rootChallenge.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: "PUBLISHED" }, select: { slug: true, updatedAt: true } }));
+  expect(entries.some(entry => entry.url.includes("/challenges/racine/atelier"))).toBe(false);
   expect(queries.opportunity.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: "ACTIVE" } }));
 });
 

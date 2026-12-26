@@ -307,6 +307,9 @@ model User {
   challengeSolves         ChallengeSolve[]
   challengeHints          ChallengeHintUnlock[]
   challengeProgress       ChallengeProgress[]
+  networkGames            NetworkGame[]
+  rootChallenges          RootChallenge[]
+  rootGames               RootGame[]
   conversationMemberships ConversationMember[]
   sentMessages            Message[]
   opportunities           Opportunity[]
@@ -519,9 +522,12 @@ model Challenge {
   difficulty          ChallengeDifficulty
   status              ChallengeStatus       @default(DRAFT)
   mode                ChallengeMode         @default(CLASSIC)
+  /// Clé de lib/themes.ts ; null = non classé.
+  theme String?
   basePoints          Int
   answerHash          String
   answerSalt          String
+  /// Ancien code en clair des aventures « terminal » : plus lu ni écrit, vidé par la migration network_game.
   completionCode      String?
   solutionExplanation String
   maxAttempts         Int                   @default(30)
@@ -541,6 +547,7 @@ model Challenge {
   @@index([status, publishAt])
   @@index([difficulty])
   @@index([authorId])
+  @@index([theme])
 }
 
 model ChallengeProgress {
@@ -613,6 +620,82 @@ model ChallengeSolve {
   @@index([userId])
 }
 
+/// Partie de « Dernier Kilomètre ». `state` contient les prix et orages cachés : ne jamais l'envoyer au navigateur.
+model NetworkGame {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Lundi de la semaine (AAAA-MM-JJ), ou « training ».
+  season     String
+  /// 1 à 3 pour une partie classée, 0 pour l'entraînement.
+  attempt    Int
+  mode       String
+  state      Json
+  /// Incrémentée à chaque coup : un coup rejoué ou simultané est refusé.
+  version    Int       @default(0)
+  score      Int       @default(0)
+  /// Score en % de celui du Griot, connu en fin de partie.
+  percent    Int?
+  finishedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([userId, season, attempt])
+  @@index([season, percent])
+}
+
+/// Défi en ligne de commande créé par un membre dans l'atelier « Racine ».
+model RootChallenge {
+  id          String          @id @default(cuid())
+  slug        String          @unique
+  title       String
+  /// Facile, Moyen ou Difficile (features/racine/engine.js).
+  level       String
+  authorId    String
+  author      User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  status      ChallengeStatus @default(DRAFT)
+  /// Description complète, solution comprise : ne jamais l'envoyer à un joueur.
+  data        Json
+  /// Empreinte de la version que l'auteur a gagnée ; différente de `data` = à retester.
+  proof       String?
+  /// Commandes utilisées par l'auteur pour gagner.
+  record      Int?
+  reviewNote  String?
+  publishedAt DateTime?
+  games       RootGame[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([authorId])
+}
+
+/// Une ligne par membre et par défi ; rejouer remplace la partie et garde le record.
+model RootGame {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Identifiant du défi, ou nom d'un défi d'initiation.
+  levelKey    String
+  challengeId String?
+  challenge   RootChallenge? @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  /// Essai de l'auteur dans l'atelier.
+  test        Boolean        @default(false)
+  /// Empreinte de la version jouée.
+  print       String
+  state       Json
+  /// Incrémentée à chaque commande : une commande rejouée ou simultanée est refusée.
+  version     Int            @default(0)
+  best        Int?
+  solvedAt    DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([userId, levelKey, test])
+  @@index([challengeId, best])
+}
+
 model Follow {
   id          String   @id @default(cuid())
   followerId  String
@@ -651,6 +734,8 @@ model MentorshipOffer {
   mentor       User @relation(fields: [mentorId], references: [id], onDelete: Cascade)
   title        String
   description  String
+  /// Clé de lib/themes.ts ; null = non classé.
+  theme String?
   topics       String[]
   languages    String[]
   availability String
@@ -662,6 +747,7 @@ model MentorshipOffer {
   updatedAt    DateTime @updatedAt
 
   @@index([active, suspendedAt])
+  @@index([theme])
 }
 
 model MentorshipRequest {
@@ -949,6 +1035,8 @@ model Problem {
   summary         String?
   description     String
   sector          String
+  /// Clé de lib/themes.ts ; null = non classé.
+  theme String?
   countries       String[]      @default([])
   impactLevel     Int           @default(1)
   difficultyLevel Int           @default(1)
@@ -970,6 +1058,7 @@ model Problem {
   @@index([status])
   @@index([createdById])
   @@index([communityId])
+  @@index([theme])
 }
 
 model Knowledge {
@@ -981,6 +1070,8 @@ model Knowledge {
   type            KnowledgeType
   language        String        @default("fr")
   level           String?
+  /// Clé de lib/themes.ts ; null = non classé.
+  theme String?
   externalUrl     String?
   coverImageUrl   String?
   provider        String?
@@ -1009,6 +1100,7 @@ model Knowledge {
   @@index([status])
   @@index([authorId])
   @@index([communityId])
+  @@index([theme])
 }
 
 model Question {
